@@ -1,0 +1,313 @@
+{
+"use strict";
+const {U,G,K,R,I,V,P,A,AN,IMG}=DATA,$=(s,e=document)=>e.querySelector(s),$$=(s,e=document)=>[...e.querySelectorAll(s)],app=$('#app');
+const LV=['A2','B1','B2','C1'],LVN={A2:'Everyday Danish',B1:'Getting around on your own',B2:'Opinions, work and society',C1:'Nuance, style and ideas'};
+const GI=Object.fromEntries(G.map((g,i)=>[g.id,i])),KI=Object.fromEntries(K.map((k,i)=>[k.id,i])),RI=Object.fromEntries(R.map((r,i)=>[r.id,i]));
+
+/* ---------- text helpers ---------- */
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const md=t=>esc(t).replace(/\*\*\*(.+?)\*\*\*/g,'<b lang="da">$1</b>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\*(.+?)\*/g,'<i lang="da">$1</i>');
+const plain=t=>String(t).replace(/\*/g,'');
+const shuf=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const norm=t=>t.toLowerCase().replace(/[.,!?;:»«"“”…]/g,'').replace(/é/g,'e').replace(/\s+/g,' ').trim();
+const ascii=t=>norm(t).replace(/æ/g,'ae').replace(/ø/g,'oe').replace(/å/g,'aa');
+const info=t=>esc(t).replace(/^(en|et)(?= · )/,(m)=>`<span class="g-${m}">${m}</span>`);
+const gender=w=>/^(en|et) · /.test(w[1])?w[1].slice(0,2):'';
+const day=(d=new Date())=>Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5);
+
+/* ---------- cards: everything that can be learnt ---------- */
+const C={},hash=t=>{let h=5381;for(const c of t)h=(h*33^c.codePointAt(0))>>>0;return h.toString(36)};
+U.forEach((u,i)=>{u.i=i;u.wi=u.W.map(w=>{const id='w'+hash(u.da+w[0]);C[id]={id,k:'w',u:i,da:w[0],inf:w[1],en:w[2],g:gender(w)};return id});
+  u.si=u.S.map(s=>{const id='s'+hash(s[0]);C[id]={id,k:'s',u:i,da:s[0],en:s[1]};return id});
+  u.xi=u.gr.flatMap(g=>G[GI[g]].b.filter(b=>b[0]==='x').map(b=>'x'+hash(b[1]+b[2])))});
+G.forEach((g,i)=>g.b.forEach(b=>{if(b[0]==='x'){const id='x'+hash(b[1]+b[2]);C[id]={id,k:'x',gi:i,bad:b[1],da:b[2],en:b[3]||''}}}));
+const LINES=U.flatMap(u=>u.t.map(l=>l));
+
+/* ---------- memory ---------- */
+const KEY='at-mestre-dansk',GAP=[0,1,3,7,16,35,75,150];
+const fresh=()=>({v:1,c:{},days:{},done:{},mw:{},min:10,theme:'light',fs:17});
+let S=fresh(),canSave=true;
+const txt=t=>String(t??'').slice(0,300);
+const clean=o=>{const r=fresh(),n=x=>Number.isFinite(x)&&x>=0;if(!o||typeof o!=='object')return r;
+  if([5,10,15,20].includes(o.min))r.min=o.min;if(['light','dark','auto'].includes(o.theme))r.theme=o.theme;if([15,17,19,21].includes(o.fs))r.fs=o.fs;
+  if(Number.isInteger(o.start)&&o.start>=0&&o.start<U.length)r.start=o.start;if(o.en===0)r.en=0;
+  for(const k of Object.keys(o.mw||{}).slice(0,5000)){const w=o.mw[k];if(k!=='__proto__'&&Array.isArray(w)&&w[0])r.mw[txt(k)]=[txt(w[0]),txt(w[1]),txt(w[2])]}
+  for(const k in o.c||{}){const c=o.c[k];if((C[k]||(k.startsWith('m:')&&Object.hasOwn(r.mw,k.slice(2))))&&Array.isArray(c)&&c.length===4&&c.every(n)&&c[0]>=1)r.c[k]=[Math.min(c[0]|0,GAP.length-1),...c.slice(1)]}
+  for(const k in o.days||{})if(/^\d{5}$/.test(k)&&n(o.days[k]))r.days[k]=o.days[k];
+  for(const k in o.done||{})if(/^[a-zæøå0-9-]{1,40}$/i.test(k))r.done[k]=1;return r};
+try{const s=localStorage.getItem(KEY);if(s)S=clean(JSON.parse(s))}catch(e){canSave=false}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));canSave=true}catch(e){canSave=false}};
+const card=id=>C[id]||(id.startsWith('m:')&&S.mw[id.slice(2)]?(w=>({id,k:'w',my:1,da:w[0],inf:w[1],en:w[2],g:gender(w)}))(S.mw[id.slice(2)]):null);
+const known=id=>!!S.c[id];
+const grade=(id,ok)=>{const o=S.c[id],b=!o?1:ok?Math.min(o[0]+1,GAP.length-1):1;S.c[id]=[b,day()+GAP[b],(o?o[2]:0)+1,(o?o[3]:0)+(ok?0:1)];save()};
+const look=()=>{const d=S.theme==='dark'||(S.theme==='auto'&&matchMedia('(prefers-color-scheme:dark)').matches);d?document.documentElement.dataset.theme='dark':delete document.documentElement.dataset.theme;document.documentElement.style.setProperty('--fs',S.fs+'px');$('meta[name=theme-color]').content=d?'#0f1c2b':'#1d4670'};
+
+/* ---------- audio: an index, and a few files that hold all the recordings ---------- */
+let AX=null;const au=new Audio(),BC='at-mestre-dansk-lyd',BL={},BP={};let url='',tok=0;
+const axp=fetch('audio.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{AX=d;const m={};for(const k in d.i){const l=k.toLowerCase();if(!m[l]||d.i[k][3])m[l]=d.i[k]}AX.l=m;caches.open(BC).then(async c=>{const k=new Set(d.b.map(b=>b[0]));for(const r of await c.keys())if(!k.has(r.url.split('/').pop()))c.delete(r)}).catch(()=>{})}).catch(()=>{AX={b:[],i:{},l:{}}});
+const clip=t=>{t=plain(t).trim();return AX&&(AX.i[t]||AX.l[t.toLowerCase()])||null};
+const bundle=n=>BL[n]?Promise.resolve(BL[n]):BP[n]??=(async()=>{const f=AX.b[n][0];let c=null,r=null;try{c=await caches.open(BC);r=await c.match(f)}catch(e){}
+  if(!r){r=await fetch(f);if(!r.ok)throw 0;if(c)try{await c.put(f,r.clone())}catch(e){}}
+  const b=await r.blob();if(b.size<AX.b[n][1])throw 0;return BL[n]=b})().catch(e=>{delete BP[n];throw e});
+const have=async()=>{let n=0;try{const c=await caches.open(BC);for(const[f]of AX.b)if(await c.match(f))n++}catch(e){}return n};
+const piece=async a=>{const[b,o,l]=a;if(BL[b])return BL[b].slice(o,o+l,'audio/mpeg');
+  let c=null;try{c=await(await caches.open(BC)).match(AX.b[b][0])}catch(e){}
+  if(!c&&!BP[b]){try{const r=await fetch(AX.b[b][0],{headers:{Range:`bytes=${o}-${o+l-1}`}});if(r.status===206){const x=await r.blob();if(x.size===l){setTimeout(()=>bundle(b).catch(()=>{}),1500);return new Blob([x],{type:'audio/mpeg'})}}}catch(e){}}
+  return(await bundle(b)).slice(o,o+l,'audio/mpeg')};
+const play=(t,slow,btn)=>new Promise(async res=>{const me=++tok;au.pause();$$('.ply.on').forEach(b=>b.classList.remove('on'));if(!AX)await axp;const a=clip(t);if(!a)return res(false);
+  try{const b=await piece(a);if(me!==tok)return res(false);if(url)URL.revokeObjectURL(url);au.src=url=URL.createObjectURL(b);au.preservesPitch=true;au.playbackRate=au.defaultPlaybackRate=slow?.65:1;btn?.classList.add('on');
+    const end=ok=>{btn?.classList.remove('on');res(ok)};au.onended=()=>end(true);au.onerror=()=>end(false);au.onpause=()=>{if(!au.ended)end(false)};await au.play()}
+  catch(e){btn?.classList.remove('on');if(me===tok&&e?.name!=='NotAllowedError'&&e?.name!=='AbortError')toast('The recording could not be loaded. Check your connection.');res(false)}});
+const ICO='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 9.500v5a1 1 0 0 0 1 1h3.200l4.600 3.800a1 1 0 0 0 1.600-.8v-13a1 1 0 0 0-1.600-.8L7.200 8.500H4a1 1 0 0 0-1 1z"/><path d="M16.300 8.300a5 5 0 0 1 0 7.400M18.800 5.600a9 9 0 0 1 0 12.800" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const spk=t=>{const c=clip(t);return c?`<button class="ply${c[3]?' nat':''}" data-play="${esc(plain(t))}" aria-label="Listen: ${esc(plain(t))}${c[3]?' (a person)':''}">${ICO}</button>`:'<span class="nop"></span>'};
+const both=t=>clip(t)?`<div class="row">${spk(t)}<button data-slow="${esc(t)}">Slow</button></div>`:'';
+document.addEventListener('click',e=>{const b=e.target.closest('[data-play],[data-slow]');if(b)return void play(b.dataset.play??b.dataset.slow,b.dataset.slow!==undefined,b);
+  const a=e.target.closest('[data-add]');if(a){const[d,f,n]=JSON.parse(a.dataset.add);toggle(d,f,n);const on=isMine(d,n);a.setAttribute('aria-pressed',on);a.textContent=a.classList.contains('add')?(on?'✓':'+'):(on?'✓ In my words':'+ My words');toast(on?`“${d}” is in Mine ord`:`“${d}” removed`)}});
+let tt;const toast=t=>{let x=$('#toast');if(!x){x=document.createElement('div');x.id='toast';x.setAttribute('role','status');x.style.cssText='position:fixed;z-index:20;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;max-width:90vw;font-weight:600';document.body.append(x)}x.textContent=t;x.hidden=false;clearTimeout(tt);tt=setTimeout(()=>x.hidden=true,2600)};
+/* my words */
+const mk=(d,n)=>`${d}|${n}`.slice(0,120),isMine=(d,n)=>Object.hasOwn(S.mw,mk(d,n));
+const toggle=(d,f,n)=>{const k=mk(d,n);if(isMine(d,n)){delete S.mw[k];delete S.c['m:'+k]}else S.mw[k]=[d,f,n];save()};
+const addb=(d,f,n,long)=>`<button class="${long?'btn':'add'}" data-add="${esc(JSON.stringify([d,f,n]))}" aria-pressed="${isMine(d,n)}" aria-label="${long?'':`Add ${esc(d)} to my words`}">${long?(isMine(d,n)?'✓ In my words':'+ My words'):(isMine(d,n)?'✓':'+')}</button>`;
+
+/* ---------- shared pieces ---------- */
+const word=(d,f,e,ad=1)=>`<li>${spk(d)}<div><b lang="da">${esc(d)}</b><span class="f">${info(f)}</span><span class="e">${md(e)}</span></div>${ad?addb(d,f,plain(e)):''}</li>`;
+const exm=(d,e)=>`<div class="ex">${spk(d)}<div><div class="d" lang="da">${md(d).replace(/<i lang="da">/g,'<i>')}</div><div class="t">${md(e)}</div></div></div>`;
+const table=r=>{const hd=r.length>1;return`<div class="tw"><table>${r.map((x,i)=>`<tr>${x.map(c=>i||!hd?`<td>${md(c)}</td>`:`<th scope="col">${md(c)}</th>`).join('')}</tr>`).join('')}</table></div>`};
+const cap=f=>{const c=IMG[f];return c?`${esc(c[1])}, <i>${esc(c[0])}</i>, ${esc(c[2])}. ${esc(c[3])}`:''};
+const fig=(f,cls='')=>IMG[f]?`<figure class="${cls}"><img src="${f}" alt="${esc(IMG[f][0])}" loading="lazy"><figcaption>${cap(f)}</figcaption></figure>`:'';
+const small=new Set(['andersen.jpg','faeroeerne.jpg','jacobsen.jpg','bang.jpg','grundtvig.jpg','pontoppidan.jpg','jensen.jpg']);
+const blocks=B=>{let h='',i=0;while(i<B.length){const b=B[i],k=b[0];
+    if(k==='W'||k==='w'){h+='<ul class="li">';while(i<B.length&&(B[i][0]==='W'||B[i][0]==='w')){const x=B[i++];h+=x[0]==='W'?word(x[1],x[2],x[3]):`<li>${spk(x[1])}<div><b lang="da">${esc(x[1])}</b><span class="e">${esc(x[2])}</span></div></li>`}h+='</ul>';continue}
+    h+=k==='h'?`<h2>${md(b[1])}</h2>`:k==='p'?`<p>${md(b[1])}</p>`:k==='>'?exm(b[1],b[2]):k==='|'?table(b[1]):k==='!'?`<div class="tip">${md(b[1])}</div>`:k==='x'?`<div class="xw"><span class="w" lang="da">${md(b[1])}</span><span class="r" lang="da">${md(b[2])}</span>${b[3]?`<span class="soft">${md(b[3])}</span>`:''}</div>`:k==='i'?fig(b[1],small.has(b[1])?'sm':''):k==='l'?`<p><a class="btn" href="${esc(b[1])}" target="_blank" rel="noopener">${esc(b[2])} ↗</a></p>`:k==='@'?`<p class="soft small">Based on: ${md(b[1])}</p>`:'';i++}return h};
+const head=(da,en,back)=>`<header class="top1">${back?`<a class="back" href="${back[0]}">‹ ${back[1]}</a>`:''}<h1 lang="da">${esc(da)}</h1><p class="soft">${md(en)}</p></header>`;
+const page=h=>{app.innerHTML=`<div class="in">${h}</div>`};
+const lvb=l=>`<span class="lv">${l}</span>`;
+const quizq=(q,n)=>{const o=shuf([q[1],q[2],q[3]]);return`<div class="q" data-q="${esc(q[1])}"><p lang="da">${n+1}. ${esc(q[0])}</p><div class="opts">${o.map(x=>`<button lang="da" data-o="${esc(x)}">${esc(x)}</button>`).join('')}</div></div>`};
+const quizon=(root,done)=>{let left=$$('.q',root).length,good=0;$$('.q',root).forEach(q=>q.onclick=e=>{const b=e.target.closest('[data-o]');if(!b||b.disabled)return;const ok=b.dataset.o===q.dataset.q;$$('button',q).forEach(x=>{x.disabled=true;if(x.dataset.o===q.dataset.q)x.classList.add('ok')});if(ok)good++;else b.classList.add('no');if(!--left&&done)done(good)})};
+/* a text or a dialogue, line by line */
+const story=(L,dia,who)=>`<div class="row" style="margin:14px 0"><button class="go" data-all>▶ Listen to all</button><button data-en aria-pressed="${S.en!==0}">${S.en===0?'Show English':'Hide English'}</button></div><div class="story${S.en===0?' noen':''}">${L.map((l,i)=>`<div class="ln${dia&&i%2?' b':''}" data-l="${i}">${spk(l[0])}<div class="d" lang="da">${esc(l[0])}</div><div class="t">${esc(l[1])}</div></div>`).join('')}</div>`;
+const storyon=(root,L)=>{const box=$('.story',root),en=$('[data-en]',root),all=$('[data-all]',root);let run=0;
+  en.onclick=()=>{S.en=S.en===0?1:0;if(S.en)delete S.en;save();box.classList.toggle('noen',S.en===0);en.textContent=S.en===0?'Show English':'Hide English'};
+  all.onclick=async()=>{if(run){run=0;tok++;au.pause();all.textContent='▶ Listen to all';$$('.ln.on',root).forEach(x=>x.classList.remove('on'));return}const me=run=Date.now();all.textContent='■ Stop';
+    for(let i=0;i<L.length&&run===me&&root.isConnected;i++){if(!clip(L[i][0]))continue;const x=$(`[data-l="${i}"]`,root);x.classList.add('on');x.scrollIntoView({block:'nearest',behavior:'smooth'});const ok=await play(L[i][0]);x.classList.remove('on');if(!ok&&run===me)break;await new Promise(r=>setTimeout(r,350))}
+    if(run===me){run=0;all.textContent='▶ Listen to all'}}};
+
+/* ---------- today's plan ---------- */
+const LIM={5:[8,4,2],10:[14,7,3],15:[20,10,4],20:[28,13,5]};
+const unitDone=u=>[...u.wi,...u.si].every(known)&&S.done['t'+u.i];
+const share=u=>{const a=[...u.wi,...u.si];return(a.filter(known).length+(S.done['t'+u.i]?3:0))/(a.length+3)};
+const current=()=>{const s=S.start||0;return U.slice(s).find(u=>!unitDone(u))||U.find(u=>!unitDone(u))||null};
+const plan=(o={})=>{const[cap,nw,ns]=LIM[S.min],t=day(),q=[];
+  let due=o.miss?missed():Object.keys(S.c).filter(k=>S.c[k][1]<=t&&card(k)&&(!o.u||(card(k).u===o.u.i))).sort((a,b)=>S.c[a][1]-S.c[b][1]||S.c[a][0]-S.c[b][0]);
+  const total=due.length;due=due.slice(0,o.miss?20:cap);const u=o.miss?null:o.u||current(),half=total>cap?.5:1;
+  const words=u?u.wi.filter(k=>!known(k)).slice(0,Math.ceil(nw*half)):[],wl=u?u.wi.filter(k=>!known(k)).length:0;
+  const sent=u&&u.wi.filter(known).length+words.length>=u.wi.length*.4?u.si.filter(k=>!known(k)).slice(0,ns):[];
+  const mine=o.miss||o.u?[]:Object.keys(S.mw).map(k=>'m:'+k).filter(k=>!known(k)).slice(0,4);
+  const rule=u?u.xi.filter(k=>!known(k)).slice(0,2):[];
+  const text=u&&wl<=words.length&&!S.done['t'+u.i]&&u.si.filter(k=>!known(k)).length<=sent.length?u:null;
+  return{due,total,words,sent,mine,rule,text,u,extra:o.u&&!due.length&&!words.length&&!sent.length&&!text?shuf([...u.wi,...u.si]).slice(0,14):[]}};
+const missed=()=>Object.keys(S.c).filter(k=>S.c[k][3]>0&&S.c[k][0]<4&&card(k)).sort((a,b)=>S.c[b][3]-S.c[a][3]);
+const kind=(x,b,n)=>x.k==='x'?'fix':x.k==='s'?(b<=1?'build':b===2?'gap':b===3?'dict':['build','gap','dict','say'][n%4]):(b<=1?'hear':b===2?(x.g&&n%2?'gender':'pick'):b===3?'type':['type','pick','gender','hear'][n%4]);
+const steps=p=>{const q=[],add=(t,k,id,first)=>q.push({t,k,id,first});let t=0;
+  p.due.forEach((id,j)=>{const x=card(id);let k=kind(x,S.c[id][0],S.c[id][2]);if(k==='gender'&&!x.g)k='type';add(j*1.1,k,id)});
+  [...p.mine,...p.words].forEach((id,i)=>{const x=card(id),s=2+i*2.6;add(s,'intro',id);add(s+3.3,x.g&&i%2?'gender':'hear',id,1);add(s+8.6,i%3?'pick':'type',id);if(i%2)add(s+13,'type',id)});
+  const s0=2+(p.words.length+p.mine.length)*1.7;
+  p.rule.forEach((id,i)=>{add(s0+i*4,'fix',id,1)});
+  p.sent.forEach((id,i)=>{const s=s0+3+i*3.4;add(s,'intro',id);add(s+1.6,'build',id,1);add(s+7,i%2?'gap':'dict',id)});
+  p.extra.forEach((id,i)=>{const x=card(id);add(i,x.k==='s'?['build','gap','dict','say'][i%4]:['type','hear','pick',x.g?'gender':'type'][i%4],id)});
+  q.sort((a,b)=>a.t-b.t);if(p.text)q.push({k:'text',id:'t'+p.text.i,u:p.text});return q};
+const mins=p=>Math.max(1,Math.round((p.due.length*11+(p.words.length+p.mine.length)*38+p.sent.length*50+p.rule.length*14+(p.text?90:0)+p.extra.length*13)/60));
+
+/* ---------- a session ---------- */
+const run=(p,back='#hjem')=>{const q=steps(p);if(!q.length){location.hash=back;return}
+  document.body.classList.add('busy');let i=0,sec=0,last=Date.now(),key=null,cut=false,spent=0,gone=false;const miss=new Set(),seen=new Set(),redo=new Set();
+  const tick=()=>{const n=Date.now(),d=Math.min(45,(n-last)/1000);sec+=d;spent+=d;last=n};
+  const log=()=>{tick();if(sec>=1&&seen.size){S.days[day()]=Math.round((S.days[day()]||0)+sec);sec=0;save()}};
+  const onkey=e=>{if(e.target.tagName==='INPUT'&&e.key!=='Enter')return;key?.(e)};
+  const quit=()=>{if(gone)return;gone=true;log();document.removeEventListener('keydown',onkey);removeEventListener('hashchange',quit);document.body.classList.remove('busy');tok++;au.pause()};
+  document.addEventListener('keydown',onkey);
+  app.innerHTML='<div class="ses"><div class="stop"><button class="ply" id="x" aria-label="Close the session">✕</button><div class="bar" role="progressbar" aria-label="Progress"><i style="width:0"></i></div></div><div class="stage" id="st"></div><div class="foot" id="ft"></div></div>';
+  setTimeout(()=>addEventListener('hashchange',quit),0);
+  const leave=h=>{quit();if(location.hash===h)route();else location.hash=h};
+  $('#x').onclick=()=>leave(back);const st=$('#st'),ft=$('#ft');
+  const foot=(h,c='')=>{ft.className='foot '+c;ft.innerHTML=`<div>${h}</div>`};
+  const next=()=>{tick();i++;if(!cut&&spent>S.min*75){cut=true;for(let j=q.length-1;j>=i;j--)if(!seen.has(q[j].id))q.splice(j,1)}i<q.length?step():end()};
+  const go=(l='Continue')=>{const b=$('#go');b.textContent=l;b.disabled=false;b.onclick=next;key=e=>{if(e.key==='Enter'){e.preventDefault();b.click()}};b.focus({preventScroll:true})};
+  const result=(s,ok,h,ttl)=>{const id=s.id,before=S.c[id]?[...S.c[id]]:null,counts=!redo.has(id)&&(s.first||(before&&before[1]<=day()));
+    if(counts){grade(id,ok);redo.add(id)}else if(!ok&&before&&!redo.has(id)){grade(id,false);redo.add(id)}
+    seen.add(id);if(!ok)miss.add(id);let again=null;if(!ok&&(s.n||0)<2){again={...s,first:0,n:(s.n||0)+1};q.splice(Math.min(q.length,i+4),0,again)}
+    foot(`<div class="msg" role="status"><h3>${ok?(ttl||'Rigtigt!'):'Ikke helt'}</h3>${h}</div>${ok?'':'<button class="txt" id="fix">I was right</button>'}<button class="go" id="go"></button>`,ok?'ok':'no');
+    if(!ok)$('#fix').onclick=()=>{if(before)S.c[id]=before;else delete S.c[id];grade(id,true);redo.add(id);if(again){const n=q.indexOf(again);if(n>=0)q.splice(n,1)}miss.delete(id);next()};go()};
+  const full=x=>`<b lang="da">${esc(x.da)}</b>${x.inf?` <span class="soft small">${info(x.inf)}</span>`:''}<br>${esc(x.en)}`;
+  const choose=(s,o,r,h,say)=>{const el=$('.opts',st);el.innerHTML=o.map(x=>`<button>${x}</button>`).join('');const B=[...el.children],pick=n=>{if(B[0].disabled)return;B.forEach(b=>b.disabled=true);B[r].classList.add('ok');if(n!==r)B[n].classList.add('no');if(say)play(say);result(s,n===r,h)};
+    B.forEach((b,n)=>b.onclick=()=>pick(n));foot('<span class="soft">Choose an answer</span>');key=e=>{const n=+e.key-1;if(B[n])pick(n)}};
+  const others=(x,f)=>{const pool=shuf(Object.values(C).filter(y=>y.k==='w'&&y.da!==x.da&&y.en!==x.en&&(x.my||Math.abs(y.u-x.u)<4)&&!!y.g===!!x.g)),o=[];for(const y of pool){if(o.every(z=>f(z)!==f(y))&&f(y)!==f(x))o.push(y);if(o.length===2)break}return o};
+  const typed=(s,x,goal,ask,top)=>{const alts=[goal,...(x.g&&x.k==='w'?[x.g+' '+goal]:[]),...(/^at /.test(goal)?[goal.slice(3)]:x.inf&&/, har |, er /.test(x.inf)?['at '+goal]:[])];
+    st.innerHTML=`<p class="ask">${ask}</p>${top}<input type="text" id="in" lang="da" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Your answer" enterkeyhint="done"><div class="keys">${['æ','ø','å'].map(c=>`<button data-c="${c}">${c}</button>`).join('')}</div>`;
+    foot('<button class="txt" id="dk">I don\'t remember</button><button class="go" id="go" disabled>Check</button>');const a=$('#in');
+    $('.keys',st).onclick=e=>{const c=e.target.dataset.c;if(!c||a.disabled)return;const n=a.selectionStart;a.setRangeText(c,n,a.selectionEnd,'end');a.focus();a.oninput()};
+    a.oninput=()=>$('#go').disabled=!a.value.trim();
+    const chk=no=>{if(a.disabled||(!no&&!a.value.trim()))return;a.disabled=true;const v=norm(a.value),ok=!no&&alts.some(g=>norm(g)===v),near=!no&&!ok&&alts.some(g=>ascii(g)===ascii(v)||ascii(g).replace(/ae/g,'a').replace(/oe/g,'o').replace(/aa/g,'a')===v);if(clip(x.da))play(x.da);result(s,ok||near,(near?'<span class="soft">Mind the letters æ, ø and å.</span><br>':'')+full(x))};
+    $('#go').onclick=()=>chk();$('#dk').onclick=()=>chk(1);key=e=>{if(e.key==='Enter'){e.preventDefault();chk()}};a.focus()};
+  const gapOf=x=>{const w=x.da.split(' '),c=w.map((y,n)=>[norm(y),n]).filter(([y,n])=>y.length>3&&n>0&&/^[a-zæøåé]+$/.test(y));return c.length?c[(S.c[x.id]?.[2]||0)%c.length]:null};
+  const E={
+    intro(s,x){seen.add(s.id);st.innerHTML=`<p class="ask">${x.k==='s'?'New sentence':x.my?'One of your words':'New word'}</p><div class="card"><div class="big" lang="da"${x.k==='s'?' style="font-size:clamp(25px,5.500vw,33px)"':''}>${x.g?`<span class="g-${x.g}">${x.g}</span> `:''}${esc(x.da)}</div>${x.inf?`<div class="soft">${info(x.inf)}</div>`:''}<div style="font-size:1.15em">${esc(x.en)}</div>${both(x.da)}</div>`;
+      foot(`<span class="msg soft">${clip(x.da)?'Listen, then say it out loud twice.':'Read it out loud twice.'}</span><button class="go" id="go"></button>`);go('Næste');play(x.da)},
+    hear(s,x){if(!clip(x.da))return E.read(s,x);const o=shuf([x,...others(x,y=>y.en)]);st.innerHTML=`<p class="ask">Listen: what does it mean?</p><div class="card">${both(x.da)}</div><div class="opts"></div>`;choose(s,o.map(y=>esc(y.en)),o.indexOf(x),full(x));play(x.da)},
+    read(s,x){const o=shuf([x,...others(x,y=>y.en)]);st.innerHTML=`<p class="ask">What does it mean?</p><div class="card"><div class="big" lang="da">${esc(x.da)}</div></div><div class="opts"></div>`;choose(s,o.map(y=>esc(y.en)),o.indexOf(x),full(x),x.da)},
+    pick(s,x){const o=shuf([x,...others(x,y=>y.da)]);st.innerHTML=`<p class="ask">How do you say it in Danish?</p><p class="big">${esc(x.en)}</p><div class="opts"></div>`;choose(s,o.map(y=>`<span lang="da">${y.g?y.g+' ':''}${esc(y.da)}</span>`),o.indexOf(x),full(x),x.da)},
+    gender(s,x){st.innerHTML=`<p class="ask">En or et?</p><div class="card"><div class="big" lang="da">… ${esc(x.da)}</div><div class="soft">${esc(x.en)}</div></div><div class="opts two"></div>`;choose(s,['en','et'],x.g==='en'?0:1,full(x),x.da)},
+    type(s,x){typed(s,x,x.da,'Write it in Danish',`<p class="big">${esc(x.en)}</p>`)},
+    dict(s,x){const g=gapOf(x);if(!clip(x.da)||!g)return E.build(s,x);const w=x.da.split(' ');typed(s,{...x,g:'',inf:''},g[0],'Listen and write the missing word',`<div class="card">${both(x.da)}<div class="da" lang="da" style="font-size:1.4em">${w.map((y,n)=>n===g[1]?'<b>_____</b>':esc(y)).join(' ')}</div><div class="soft">${esc(x.en)}</div></div>`);play(x.da)},
+    gap(s,x){const g=gapOf(x);if(!g)return E.build(s,x);const pool=shuf([...new Set(LINES.concat(Object.values(C).filter(y=>y.k==='s').map(y=>[y.da])).flatMap(l=>l[0].split(' ').slice(1).map(norm)))].filter(y=>/^[a-zæøå]+$/.test(y)&&y!==g[0]&&Math.abs(y.length-g[0].length)<3&&y.length>3&&y.slice(-2)!==g[0].slice(-2))).slice(0,2);const o=shuf([g[0],...pool]);
+      st.innerHTML=`<p class="ask">Which word is missing?</p><div class="card"><div class="da" lang="da" style="font-size:1.45em">${x.da.split(' ').map((y,n)=>n===g[1]?'<b>_____</b>':esc(y)).join(' ')}</div><div class="soft">${esc(x.en)}</div></div><div class="opts"></div>`;choose(s,o.map(y=>`<span lang="da">${esc(y)}</span>`),o.indexOf(g[0]),full(x),x.da)},
+    build(s,x){const w=x.da.split(' '),ch=w.length>9?w.reduce((a,y,n)=>{n%2?a[a.length-1]+=' '+y:a.push(y);return a},[]):w,order=shuf(ch.map((_,n)=>n));let a=[];
+      st.innerHTML=`<p class="ask">Put the sentence together</p><p style="font-size:1.25em;font-weight:700">${esc(x.en)}</p><div class="slot" aria-live="polite" aria-label="Your sentence"></div><div class="tiles"></div>`;foot(`${clip(x.da)?spk(x.da):''}<button class="go" id="go" disabled>Check</button>`);
+      const slot=$('.slot',st),ti=$('.tiles',st),lab=n=>esc(ch[n].replace(/[.!?]$/,'')),draw=()=>{slot.innerHTML=a.map((n,k)=>`<button class="tile" lang="da" data-k="${k}">${lab(n)}</button>`).join('');ti.innerHTML=order.map(n=>`<button class="tile" lang="da" data-n="${n}"${a.includes(n)?' disabled':''}>${lab(n)}</button>`).join('');$('#go').disabled=a.length<ch.length};
+      ti.onclick=e=>{const b=e.target.closest('[data-n]');if(b&&!b.disabled){a.push(+b.dataset.n);draw()}};slot.onclick=e=>{const b=e.target.closest('[data-k]');if(b){a.splice(+b.dataset.k,1);draw()}};
+      const chk=()=>{if(a.length<ch.length)return;ti.onclick=slot.onclick=null;const ok=norm(a.map(n=>ch[n]).join(' '))===norm(x.da);play(x.da);result(s,ok,full(x))};$('#go').onclick=chk;
+      key=e=>{if(e.key==='Enter'){e.preventDefault();chk()}else if(e.key==='Backspace'){a.pop();draw()}};draw()},
+    fix(s,x){const o=shuf([x.da,x.bad]);st.innerHTML=`<p class="ask">Grammar: which one is correct?</p><p class="soft">${esc(G[x.gi].en)}</p><div class="opts"></div>`;choose(s,o.map(y=>`<span lang="da">${md(y)}</span>`),o.indexOf(x.da),`<b lang="da">${md(x.da)}</b><br>${md(x.en)} <a href="#g/${G[x.gi].id}">Read the rule</a>`)},
+    say(s,x){st.innerHTML=`<p class="ask">Say it in Danish, then listen</p><p class="big" style="font-size:clamp(24px,5vw,32px)">${esc(x.en)}</p><div id="sol"></div>`;foot('<button class="go" id="go">Show the answer</button>');
+      const show=()=>{$('#sol').innerHTML=`<div class="card"><div class="big" lang="da" style="font-size:clamp(24px,5vw,32px)">${esc(x.da)}</div>${both(x.da)}${recb()}</div>`;recon($('#sol'));play(x.da);foot('<span class="msg soft">Did you say it like that?</span><button id="bad">Not yet</button><button class="go" id="ok">Yes</button>');$('#ok').onclick=()=>result(s,true,full(x));$('#bad').onclick=()=>result(s,false,full(x));key=e=>{if(e.key==='1')$('#ok').click();if(e.key==='2')$('#bad').click()}};$('#go').onclick=show;key=e=>{if(e.key==='Enter'){e.preventDefault();show()}}},
+    text(s){const u=s.u;seen.add(s.id);st.style.justifyContent='flex-start';st.innerHTML=`<p class="ask">Read and listen</p><h2 lang="da">${esc(u.T[0])}</h2><p class="soft">${esc(u.T[1])}</p>${story(u.t,u.d)}${u.Q.map(quizq).join('')}`;storyon(st,u.t);foot('<span class="msg soft">Answer the questions to finish.</span><button class="go" id="go" disabled>Continue</button>');quizon(st,n=>{S.done['t'+u.i]=1;save();foot(`<div class="msg"><h3>${n} of ${u.Q.length}</h3></div><button class="go" id="go"></button>`,'ok');go()})}};
+  const step=()=>{const s=q[i],x=s.k==='text'?null:card(s.id);tok++;au.pause();st.style.justifyContent='';$('.stop .bar i').style.width=Math.round(i/q.length*100)+'%';scrollTo(0,0);if(s.k!=='text'&&!x)return next();E[s.k](s,x)};
+  const end=()=>{log();const n=[...seen].filter(k=>known(k)).length;st.style.justifyContent='';$('.stop .bar i').style.width='100%';key=null;
+    st.innerHTML=`<div class="card">${IMG['mere.jpg']?'<img src="mere.jpg" alt="" style="width:100%;max-height:230px;object-fit:cover;border-radius:8px">':''}<h2 lang="da">Godt gået!</h2><p>${n} ${n===1?'item':'items'} practised${miss.size?`, ${miss.size} to look at again`:', no mistakes'}.</p><p class="soft">${streak()} ${streak()===1?'day':'days'} in a row</p></div>`;
+    foot('<button id="mo">One more round</button><button class="go" id="go">Finish</button>');$('#go').onclick=()=>leave(back);$('#mo').onclick=()=>{quit();run(plan(p.o||{}),back)};key=e=>{if(e.key==='Enter')$('#go').click()};$('#go').focus({preventScroll:true})};
+  step()};
+/* record your own voice and compare; nothing leaves the device */
+const recb=()=>window.MediaRecorder&&navigator.mediaDevices?.getUserMedia?'<div class="row"><button data-rec>● Record yourself</button><button data-mine hidden>Play mine</button></div>':'';
+const recon=root=>{const b=$('[data-rec]',root),m=$('[data-mine]',root);if(!b)return;let r=null,u='',tm;const a=new Audio();m.onclick=()=>{tok++;au.pause();a.src=u;a.play().catch(()=>{})};
+  b.onclick=async()=>{if(r){r.stop();return}try{tok++;au.pause();const s=await navigator.mediaDevices.getUserMedia({audio:true}),c=[];r=new MediaRecorder(s);r.ondataavailable=e=>c.push(e.data);r.onstop=()=>{clearTimeout(tm);s.getTracks().forEach(t=>t.stop());if(u)URL.revokeObjectURL(u);u=URL.createObjectURL(new Blob(c,{type:r.mimeType}));r=null;b.textContent='● Record again';m.hidden=false;m.click()};r.start();b.textContent='■ Stop';tm=setTimeout(()=>r?.stop(),12000)}catch(e){r=null;toast('The microphone is not available. Allow it in the browser settings.')}}};
+const streak=()=>{let d=day(),n=0;if(!S.days[d])d--;while(S.days[d]){n++;d--}return n};
+
+/* ---------- pages ---------- */
+const home=()=>{const p=plan(),u=p.u,n=p.words.length+p.sent.length+p.mine.length,w=Object.keys(S.c).filter(k=>card(k)?.k==='w').length,first=!Object.keys(S.c).length&&S.start===undefined;
+  const wd=(ws=>ws[day()%ws.length])(Object.values(C).filter(x=>x.k==='w'));
+  app.innerHTML=`<section class="hero"><img src="hero.jpg" alt="${esc(IMG['hero.jpg'][0])}" fetchpriority="high"><div class="in"><h1 lang="da">At mestre dansk</h1><p>${first?'Danish from A2 to C1, a little every day.':u?`Next: <b lang="da">${esc(u.da)}</b><br>${esc(u.en)}`:'You have been through every lesson. Keep reviewing.'}</p>
+    ${first?'':`<button class="go" id="start">${p.due.length||n||p.text?`Dagens lektion · ${mins(p)} min`:'Øv lidt mere'}</button>`}</div></section><div class="in">
+    ${first?`<section><h2 lang="da">Hvor begynder du?</h2><p class="soft">Read the sentences. Start at the first one that makes you stop and think. You can change it later in Mere.</p><div class="grid">${[['A2','Jeg har boet i Danmark i tre måneder, og jeg cykler på arbejde.'],['B1','Da vi kom frem, var butikken lukket, så vi måtte vente til næste dag.'],['B2','Selvom forslaget blev kritiseret, blev det vedtaget med et snævert flertal.'],['C1','Havde han vidst, hvad det ville koste ham, var han næppe gået ind i sagen.']].map(([l,t])=>`<button class="tl" data-lv="${l}"><h3>${l} <small>${LVN[l]}</small></h3><span lang="da">${t}</span></button>`).join('')}</div></section>`
+    :`<div class="stats"><div><b>${streak()}</b>${streak()===1?'day':'days'} in a row</div><div><b>${w}</b>words started</div><div><b>${U.filter(unitDone).length}/${U.length}</b>lessons finished</div><div><b>${p.total}</b>to review today</div></div>`}
+    ${u&&!first?`<section class="sec"><h2 lang="da">Videre herfra</h2><div class="grid">${U.slice(u.i,u.i+3).map(utile).join('')}</div></section>`:''}
+    <section class="sec"><h2 lang="da">Dagens ord</h2><ul class="li">${word(wd.da,wd.inf,wd.en)}</ul></section>
+    <section class="sec"><h2 lang="da">Gå på opdagelse</h2><div class="grid">${[['#kultur','kbh.jpg','Kultur','Copenhagen, history, literature, LEGO'],['#laesning','andersen.jpg','Læsning','Five stories to read and listen to'],['#udtale','sprog.jpg','Udtale','The alphabet and the sounds']].map(([h,f,d,e])=>`<a class="tl pic" href="${h}"><img src="${f}" alt="" loading="lazy"><div><h3 lang="da">${d}</h3><span class="soft">${e}</span></div></a>`).join('')}</div></section>
+    <p class="credit">Top: ${cap('hero.jpg')}</p></div>`;
+  $('#start')?.addEventListener('click',()=>{const x=plan();if(steps(x).length)run(x);else{const all=Object.keys(S.c).filter(card);run({due:[],words:[],sent:[],mine:[],rule:[],text:null,extra:shuf(all).slice(0,14)})}});
+  $$('[data-lv]').forEach(b=>b.onclick=()=>{S.start=U.findIndex(u=>u.lv===b.dataset.lv);save();home();scrollTo(0,0)})};
+const utile=u=>`<a class="tl" href="#l/${u.i+1}"><h3 lang="da">${u.i+1}. ${esc(u.da)}</h3><span class="soft">${esc(u.en)}</span><div class="bar"><i style="width:${Math.round(share(u)*100)}%"></i></div></a>`;
+const lessons=()=>{page(head('Lektioner',`${U.length} lessons from A2 to C1. Each has words, real sentences, a text or dialogue, and questions.`)+`<p class="row" style="margin-top:14px"><a class="btn" href="#laesning">Læsning: five longer texts</a></p>`+LV.map(l=>`<section class="sec" id="${l}"><h2>${l} <span class="soft" style="font-size:.7em">${LVN[l]}</span></h2><div class="grid">${U.filter(u=>u.lv===l).map(utile).join('')}</div></section>`).join(''))};
+const lesson=n=>{const u=U[n-1];if(!u)return lessons();page(head(u.da,u.en,['#lektioner','Lektioner'])+`<p style="margin-top:10px">${lvb(u.lv)} ${md(u.bl)}</p><p class="row" style="margin:18px 0"><button class="go" id="pr">Practise this lesson</button></p>
+    <section class="sec"><h2 lang="da">Ord</h2><ul class="li">${u.W.map(w=>word(...w)).join('')}</ul></section>
+    <section class="sec"><h2 lang="da">Sætninger</h2><p class="soft">Recorded by people reading everyday Danish.</p>${u.S.map(s=>exm(...s)).join('')}</section>
+    <section class="sec" id="tx"><h2 lang="da">${esc(u.T[0])}</h2><p class="soft">${esc(u.T[1])}</p>${story(u.t,u.d)}${u.Q.map(quizq).join('')}<p id="qr" class="q" role="status"></p></section>
+    <section class="sec"><h2 lang="da">Grammatik</h2><div class="grid">${u.gr.map(g=>gtile(G[GI[g]])).join('')}</div></section>
+    <div class="pn">${n>1?`<a class="btn" href="#l/${n-1}">‹ ${esc(U[n-2].da)}</a>`:'<span></span>'}${n<U.length?`<a class="btn" href="#l/${+n+1}">${esc(U[n].da)} ›</a>`:''}</div>`);
+  $('#pr').onclick=()=>run({...plan({u}),o:{u}},'#l/'+n);storyon($('#tx'),u.t);quizon($('#tx'),g=>{S.done['t'+u.i]=1;save();$('#qr').textContent=`${g} of ${u.Q.length} correct.`})};
+const reading=()=>page(head('Læsning','Longer texts, from an easy retelling to Johannes V. Jensen. Every sentence can be played.',['#lektioner','Lektioner'])+`<div class="grid">${R.map(r=>`<a class="tl" href="#laes/${r.id}"><h3 lang="da">${esc(r.da)}</h3><span class="soft">${esc(r.en)}</span><span>${lvb(r.lv)} ${S.done['r-'+r.id]?'✓ read':''}</span></a>`).join('')}</div>`);
+const reader=id=>{const r=R[RI[id]];if(!r)return reading();page(head(r.da,r.en,['#laesning','Læsning'])+`<p style="margin-top:10px">${lvb(r.lv)} ${md(r.intro)}</p><section class="sec"><h2 lang="da">Ord</h2><ul class="li">${r.W.map(w=>word(...w)).join('')}</ul></section><section class="sec" id="tx"><h2 lang="da">Tekst</h2>${story(r.s,0)}${r.Q.map(quizq).join('')}<p id="qr" class="q" role="status"></p></section>`);
+  storyon($('#tx'),r.s);quizon($('#tx'),g=>{S.done['r-'+r.id]=1;save();$('#qr').textContent=`${g} of ${r.Q.length} correct.`})};
+
+const GG=[...new Set(G.map(g=>g.g))],GE={Substantiver:'Nouns',Adjektiver:'Adjectives',Pronominer:'Pronouns',Verber:'Verbs','Sætningen':'The sentence','Småord':'Small words',Avanceret:'Advanced'};
+const gtile=g=>`<a class="tl" href="#g/${g.id}"><h3 lang="da">${esc(g.da)}</h3><span class="soft">${esc(g.en)}</span><span style="margin-top:4px">${lvb(g.lv)}${S.done['g-'+g.id]?' ✓':''}</span></a>`;
+const grammar=()=>{page(head('Grammatik',`${G.length} topics, explained step by step, with examples you can listen to.`)+`<div class="tabs" id="gl">${['All',...LV].map((l,i)=>`<button aria-pressed="${!i}" data-l="${l}">${l}</button>`).join('')}<a href="#verber">Verber: the irregular verbs</a></div><div id="gb"></div>`);
+  const draw=l=>{$('#gb').innerHTML=GG.map(g=>{const t=G.filter(x=>x.g===g&&(l==='All'||x.lv===l));return t.length?`<section class="sec"><h2 lang="da">${esc(g)} <span class="soft" style="font-size:.7em">${GE[g]||''}</span></h2><div class="grid">${t.map(gtile).join('')}</div></section>`:''}).join('')};draw('All');
+  $('#gl').onclick=e=>{const b=e.target.closest('button');if(!b)return;$$('#gl button').forEach(x=>x.setAttribute('aria-pressed',x===b));draw(b.dataset.l)}};
+const topic=id=>{const i=GI[id],g=G[i];if(!g)return grammar();const xs=g.b.filter(b=>b[0]==='x'),us=U.filter(u=>u.gr.includes(id)),ex=g.b.filter(b=>b[0]==='>'&&b[1].split(' ').length>3&&b[1].split(' ').length<13);
+  page(head(g.da,g.en,['#grammatik','Grammatik'])+`<p style="margin-top:8px">${lvb(g.lv)}</p><article class="art">${blocks(g.b)}</article>
+    <section class="sec" id="ov"><h2 lang="da">Øvelser</h2><p class="soft">Choose the correct sentence, then rebuild some of the examples.</p><div id="oq"></div></section>
+    ${us.length?`<section class="sec"><h2 lang="da">Brug det i en lektion</h2><div class="grid">${us.map(utile).join('')}</div></section>`:''}
+    <div class="pn">${i?`<a class="btn" href="#g/${G[i-1].id}">‹ ${esc(G[i-1].da)}</a>`:'<span></span>'}${i<G.length-1?`<a class="btn" href="#g/${G[i+1].id}">${esc(G[i+1].da)} ›</a>`:''}</div>`);
+  const oq=$('#oq');oq.innerHTML=xs.map((b,n)=>{const o=shuf([b[1],b[2]]);return`<div class="q" data-q="${esc(b[2])}"><p>${n+1}. Which one is correct?</p><div class="opts">${o.map(x=>`<button lang="da" data-o="${esc(x)}">${md(x)}</button>`).join('')}</div></div>`}).join('')+shuf(ex).slice(0,3).map((b,n)=>{const w=plain(b[1]).split(' ');return`<div class="q bq" data-s="${esc(plain(b[1]))}"><p style="font-family:inherit;font-size:1em">${xs.length+n+1}. ${esc(plain(b[2]))}</p><div class="slot"></div><div class="tiles">${shuf(w).map(x=>`<button class="tile" lang="da">${esc(x.replace(/[.,!?]+$/,''))}</button>`).join('')}</div></div>`}).join('');
+  $$('.q[data-q]',oq).forEach(q=>q.onclick=e=>{const b=e.target.closest('[data-o]');if(!b||b.disabled)return;$$('button',q).forEach(x=>{x.disabled=true;if(x.dataset.o===q.dataset.q)x.classList.add('ok')});if(b.dataset.o!==q.dataset.q)b.classList.add('no');const c='x'+hash(xs.find(x=>x[2]===q.dataset.q)[1]+q.dataset.q);if(C[c])grade(c,b.dataset.o===q.dataset.q);S.done['g-'+id]=1;save()});
+  $$('.bq',oq).forEach(q=>{const sl=$('.slot',q),ti=$('.tiles',q);q.onclick=e=>{const b=e.target.closest('.tile');if(!b||q.dataset.done)return;(b.parentNode===ti?sl:ti).append(b);if(!ti.children.length){const ok=norm($$('.tile',sl).map(x=>x.textContent).join(' '))===norm(q.dataset.s);if(ok){q.dataset.done=1;$$('.tile',sl).forEach(x=>x.style.borderColor='var(--ok)');sl.insertAdjacentHTML('beforeend',spk(q.dataset.s));play(q.dataset.s);S.done['g-'+id]=1;save()}else toast('Not yet: tap a word to move it back')}}})};
+const verbs=()=>{const n=V.reduce((a,g)=>a+g.v.length,0);page(head('Verber',`${n} verbs grouped by the way their vowel changes. Learn a family, not a list. The speaker says all four forms.`,['#grammatik','Grammatik'])+`<p style="margin:14px 0"><input type="search" id="vq" placeholder="Find a verb, in Danish or English" aria-label="Find a verb"></p><p class="row"><button id="vh" aria-pressed="false">Hide past forms</button></p><div id="vb"></div><div class="tip">The rest are regular. Most take <b>-ede</b>, <b>har -et</b> (<i lang="da">arbejde, arbejdede, har arbejdet</i>), a large group takes <b>-te</b>, <b>har -t</b> (<i lang="da">læse, læste, har læst</i>). <a href="#g/past">More on the past tense</a></div>`);
+  const draw=f=>{f=norm(f);$('#vb').innerHTML=V.map(g=>{const v=g.v.filter(x=>!f||x.some(y=>norm(y).includes(f)));return v.length?`<section class="sec"><h2>${esc(g.t)}</h2><p class="soft">${esc(g.n)}</p><div class="vb hd"><i></i><span>infinitive</span><span>present</span><span>past</span><span>perfect</span><span></span></div>${v.map(x=>`<div class="vb">${spk(`${x[0]}, ${x[1]}, ${x[2]}, ${x[3]}.`)}<span lang="da"><b>${esc(x[0])}</b></span><span lang="da">${esc(x[1])}</span><span class="pa" lang="da">${esc(x[2])}</span><span class="pa" lang="da">${esc(x[3])}</span><span class="e">${esc(x[4])}</span></div>`).join('')}</section>`:''}).join('')||'<p class="soft" style="margin-top:20px">No verb found. Try the dictionary in Ordforråd.</p>'};draw('');
+  $('#vq').oninput=e=>draw(e.target.value);$('#vh').onclick=e=>{const on=$('#vb').classList.toggle('hid');e.target.setAttribute('aria-pressed',on);e.target.textContent=on?'Show past forms':'Hide past forms'};$('#vb').onclick=e=>e.target.closest('.pa')?.classList.toggle('show')};
+
+/* pronunciation */
+const sound=t=>{const tabs=`<div class="tabs"><a href="#udtale"${t?'':' aria-current="page"'}>Alfabetet</a>${P.map(p=>`<a href="#udtale/${p.id}"${t===p.id?' aria-current="page"':''} lang="da">${esc(p.da)}</a>`).join('')}</div>`;
+  const p=P.find(x=>x.id===t);
+  if(p){const i=P.indexOf(p);page(head(p.da,p.en,['#udtale','Udtale'])+tabs+`<article class="art">${blocks(p.b)}</article><section class="sec"><h2 lang="da">Hør dig selv</h2><p class="soft">Play a word above, record yourself, and compare. The recording stays on your device.</p><div style="margin-top:10px" id="rc">${recb()||'<p>This browser cannot record.</p>'}</div></section><div class="pn"><a class="btn" href="#udtale${i?'/'+P[i-1].id:''}">‹ ${i?esc(P[i-1].da):'Alfabetet'}</a>${i<P.length-1?`<a class="btn" href="#udtale/${P[i+1].id}">${esc(P[i+1].da)} ›</a>`:''}</div>`);recon($('#rc'));return}
+  page(head('Udtale','The alphabet and the sounds of Danish')+tabs+`<h2 lang="da" style="margin-top:22px">Alfabetet</h2><p style="max-width:66ch">Danish has 29 letters: the English ones plus <b>æ, ø, å</b>, which come at the very end of the alphabet and of every dictionary. The top button says the <b>name</b> of the letter, the lower one a <b>word</b> that uses it. All letter names are recordings of a person spelling.</p>
+    <div class="abc">${Object.entries(A).map(([l,w])=>`<div><div class="big1"><span lang="da">${l}${l.toLowerCase()}</span>${spk('§'+l)}</div><div class="soft small">name: <b lang="da">${esc(AN[l])}</b></div><div class="wd">${spk(w)}<span><b lang="da">${esc(w)}</b><br><span class="soft small">${esc(AE[w])}</span></span></div></div>`).join('')}</div>
+    <div class="tip" style="margin-top:22px"><b>C, q, w, x and z</b> appear almost only in names and loan words. <b>W</b> is called <i lang="da">dobbelt-ve</i> and sounds like v. <b>Aa</b> is the old spelling of å and lives on in names: <i lang="da">Aarhus, Aalborg</i>.</div><p style="margin-top:16px"><a class="btn" href="#g/numbers">Tal: the numbers</a></p>`)};
+const AE={abe:'monkey',bog:'book',cykel:'bicycle',dag:'day',eventyr:'fairy tale',fisk:'fish',gade:'street',hus:'house',is:'ice',jul:'Christmas',kat:'cat',lys:'light',mor:'mother',nat:'night',ost:'cheese',pige:'girl',quiz:'quiz','rød':'red',sol:'sun',te:'tea',ur:'clock',vand:'water',weekend:'weekend',xylofon:'xylophone',yoghurt:'yoghurt',zebra:'zebra','æble':'apple','øl':'beer','ål':'eel'};
+
+/* vocabulary */
+let DIC=null,dp=null;const loadD=()=>DIC?Promise.resolve(DIC):dp??=fetch('dict.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{DIC=d.map(r=>({w:r[0],p:r[1],g:r[2],f:r[3],i:r[4],e:r[5],z:r[6],l:r[0].toLowerCase(),fl:', '+r[3].toLowerCase()+',',el:r[5].toLowerCase()}));DIC.n=new Set(DIC.map(x=>x.w)).size;return DIC}).catch(e=>{dp=null;throw e});
+const POS={n:'noun',v:'verb',adj:'adjective',adv:'adverb',pron:'pronoun',conj:'conjunction',prep:'preposition',num:'number',intj:'interjection',name:'name',phrase:'phrase',det:'determiner',proverb:'proverb'};
+const dinf=x=>x.p==='n'&&x.g?`${x.g} · ${x.f}`:x.p==='adj'&&x.f?`adj · ${x.f}`:x.f||POS[x.p]||x.p;
+const dcard=x=>{const q=encodeURIComponent(x.w);return`<div class="dc">${spk(x.w)}<div><b lang="da">${esc(x.w)}</b> <span class="soft small">${x.g?`<span class="g-${x.g}">${x.g}</span> · `:''}${POS[x.p]||esc(x.p)}${x.i?` · ${esc(x.i)}`:''}</span>${x.f?`<div class="soft small" lang="da" style="font-size:1em">${esc(x.f)}</div>`:''}<div class="m">${esc(x.e)}</div></div><span></span><div class="row">${addb(x.w,dinf(x),x.e.split(';')[0].slice(0,140),1)}<a class="btn" href="https://ordnet.dk/ddo/ordbog?query=${q}" target="_blank" rel="noopener">Listen in DDO ↗</a><a class="btn" href="https://ordnet.dk/ods/ordbog?query=${q}" target="_blank" rel="noopener" title="Ordbog over det danske Sprog: historical meanings, 1700-1950">ODS ↗</a></div></div>`};
+const dfind=q=>{q=q.toLowerCase().trim();if(!q)return[];const a=q.replace(/^(en|et|at|to|a|an|the) (?=.)/,''),wb=new RegExp('(^|[^a-z])'+a.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'([^a-z]|$)'),fo=t=>t.replace(/æ/g,'ae').replace(/ø/g,'o').replace(/å/g,'a'),fa=fo(a);
+  const o=[];for(const x of DIC){let s=x.l===a||x.l===q?100:x.fl.includes(' '+a+',')?70:fo(x.l)===fa?66:x.l.startsWith(a)?40:wb.test(x.el)?(new RegExp('(^|[;,] |^to )(to |a |an |the )?'+a.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'( \\(|[;,]|$)').test(x.el)?56:28):a.length>3&&x.l.includes(a)?14:0;if(s)o.push([s+x.z,x])}
+  return o.sort((m,n)=>n[0]-m[0]||m[1].l.length-n[1].l.length).map(x=>x[1])};
+const more=(el,L,f,n=40)=>{let i=0;el.innerHTML='<div></div><p style="margin-top:16px"><button>Show more</button></p>';const box=el.firstChild,b=$('button',el.lastChild),add=()=>{box.insertAdjacentHTML('beforeend',L.slice(i,i+=n).map(f).join(''));b.hidden=i>=L.length};b.onclick=add;add()};
+const vocab=(t='')=>{const T=[['','Temaer','Themes'],['ordbog','Ordbog','Dictionary'],['vendinger','Faste vendinger','Idioms'],['mine','Mine ord','My words']],tabs=`<div class="tabs">${T.map(x=>`<a href="#ord${x[0]?'/'+x[0]:''}"${t===x[0]?' aria-current="page"':''}>${x[1]}</a>`).join('')}</div>`;
+  if(t==='ordbog'){page(head('Ordforråd','Dictionary: search in Danish or English')+tabs+`<input type="search" id="dq" placeholder="Write a Danish or English word" aria-label="Search the dictionary" autocapitalize="none"><div class="tabs" id="dl">${['Most common','Nouns','Verbs','Adjectives','Random'].map(x=>`<button data-m="${x}" aria-pressed="false">${x}</button>`).join('')}</div><p class="soft small" id="dn">Loading the dictionary…</p><div id="dr"></div>`);
+    loadD().then(()=>{if(!$('#dr'))return;const nt=`${DIC.n.toLocaleString('en')} words. A green dot means a recording of a person. For the other words, “Listen in DDO” opens Den Danske Ordbog, where you can hear them.`;
+      const seen=new Set(),com=DIC.filter(x=>x.z>0).sort((a,b)=>b.z-a.z).filter(x=>!seen.has(x.w+x.p)&&seen.add(x.w+x.p));
+      const mode=m=>{$$('#dl button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));$('#dn').textContent=nt;const L=m==='Random'?shuf(com.slice(0,8000)):m==='Nouns'?com.filter(x=>x.p==='n'):m==='Verbs'?com.filter(x=>x.p==='v'):m==='Adjectives'?com.filter(x=>x.p==='adj'):com;more($('#dr'),L,dcard)};
+      const go=()=>{const q=$('#dq').value;if(!q.trim())return mode('Most common');$$('#dl button').forEach(b=>b.setAttribute('aria-pressed',false));const L=dfind(q);$('#dn').textContent=L.length?`${L.length} ${L.length===1?'result':'results'}`:'Nothing found. Try the basic form, or look it up in DDO:';if(L.length)more($('#dr'),L,dcard,25);else $('#dr').innerHTML=`<p><a class="btn" target="_blank" rel="noopener" href="https://ordnet.dk/ddo/ordbog?query=${encodeURIComponent(q.trim())}">Open DDO ↗</a></p>`};
+      let tm;$('#dq').oninput=()=>{clearTimeout(tm);tm=setTimeout(go,140)};$('#dl').onclick=e=>{const b=e.target.closest('button');if(b){$('#dq').value='';mode(b.dataset.m)}};mode('Most common')}).catch(()=>{if($('#dn'))$('#dn').textContent='The dictionary could not be loaded. Check your connection and open the page again.'});return}
+  if(t==='vendinger'){page(head('Ordforråd','Idioms: what they say, and what they mean')+tabs+['B1','B2','C1'].map(l=>`<section class="sec"><h2>${l}</h2>${I.filter(x=>x[0]===l).map(x=>`<div class="ex">${spk(x[4])}<div><div class="d" lang="da"><b>${esc(x[1])}</b></div><div>${esc(x[3])}</div><div class="t">word for word: ${esc(x[2])}</div><div class="d" lang="da" style="font-size:1.1em;margin-top:4px">${esc(x[4])}</div><div style="margin-top:6px">${addb(x[1],'expression',x[3],1)}</div></div></div>`).join('')}</section>`).join(''));return}
+  if(t==='mine'){const L=Object.entries(S.mw);page(head('Ordforråd','The words you have collected')+tabs+(L.length?`<p class="soft">They come back in your daily lessons.</p><p class="row" style="margin:14px 0"><button class="go" id="mp">Practise my words</button></p><ul class="li">${L.reverse().map(([k,w])=>word(...w)).join('')}</ul>`:`<div class="tip">Nothing here yet. Press <b>+</b> next to any word, in a lesson, on a culture page or in the dictionary, and it lands here.</div><p><a class="btn" href="#ord/ordbog">Open the dictionary</a></p>`));
+    $('#mp')?.addEventListener('click',()=>{const ids=L.map(x=>'m:'+x[0]);run({due:ids.filter(k=>known(k)).slice(0,14),words:[],sent:[],mine:ids.filter(k=>!known(k)).slice(0,8),rule:[],text:null,extra:[]},'#ord/mine')});return}
+  if(t){const u=U[+t.replace('tema','')-1];if(u){page(head(u.da,u.en,['#ord','Ordforråd'])+`<p style="margin-top:8px">${lvb(u.lv)}</p><ul class="li">${u.W.map(w=>word(...w)).join('')}</ul><p style="margin-top:20px"><a class="btn" href="#l/${u.i+1}">Go to the lesson</a></p>`);return}const k=K[KI[t.replace('kultur-','')]];if(k){page(head(k.da,k.en,['#ord','Ordforråd'])+`<ul class="li">${k.b.filter(b=>b[0]==='W').map(b=>word(b[1],b[2],b[3])).join('')}</ul><p style="margin-top:20px"><a class="btn" href="#k/${k.id}">Read the page</a></p>`);return}}
+  page(head('Ordforråd','Words by theme, a dictionary, idioms and your own list')+tabs+LV.map(l=>`<section class="sec"><h2>${l}</h2><div class="grid">${U.filter(u=>u.lv===l).map(u=>`<a class="tl" href="#ord/tema${u.i+1}"><h3 lang="da">${esc(u.da)}</h3><span class="soft">${u.W.length} words · ${esc(u.en)}</span></a>`).join('')}</div></section>`).join('')+`<section class="sec"><h2 lang="da">Kulturord</h2><div class="grid">${K.filter(k=>k.b.some(b=>b[0]==='W')).map(k=>`<a class="tl" href="#ord/kultur-${k.id}"><h3 lang="da">${esc(k.da)}</h3><span class="soft">${k.b.filter(b=>b[0]==='W').length} words</span></a>`).join('')}</div></section>`)};
+
+/* culture */
+const KG=[['København',['kbh','byen']],['Historie og samfund',['historie','rigsfaellesskabet','samfund','skolen','hojskolen','grundtvig']],['Litteratur',['holberg','andersen','litteratur','jensen','nutid']],['Hverdag, natur og design',['skagen','natur','traditioner','skik','lego']]];
+const culture=()=>page(head('Kultur','Copenhagen, history, society, literature and LEGO')+KG.map(([t,ids])=>`<section class="sec"><h2 lang="da">${t}</h2><div class="grid">${ids.map(i=>K[KI[i]]).filter(Boolean).map(k=>`<a class="tl${k.im?' pic':''}" href="#k/${k.id}">${k.im?`<img src="${k.im}" alt="" loading="lazy"><div>`:''}<h3 lang="da">${esc(k.da)}</h3><span class="soft">${esc(k.en)}</span>${k.im?'</div>':''}</a>`).join('')}</div></section>`).join(''));
+const cpage=id=>{const k=K[KI[id]];if(!k)return culture();const o=KG.flatMap(g=>g[1]),i=o.indexOf(id);page(head(k.da,k.en,['#kultur','Kultur'])+(k.im?fig(k.im,small.has(k.im)?'sm':''):'')+`<article class="art">${blocks(k.b)}</article><div class="pn">${i>0?`<a class="btn" href="#k/${o[i-1]}">‹ ${esc(K[KI[o[i-1]]].da)}</a>`:'<span></span>'}${i<o.length-1?`<a class="btn" href="#k/${o[i+1]}">${esc(K[KI[o[i+1]]].da)} ›</a>`:''}</div>`)};
+
+/* one search for everything */
+let lastq='';const search=()=>{page(head('Søg','Words, sentences, verbs, grammar and culture in one place')+`<p style="margin-top:14px"><input type="search" id="sq" placeholder="Danish or English" aria-label="Search everything" value="${esc(lastq)}" autocapitalize="none"></p><div id="sr"></div>`);
+  const hit=(t,q)=>norm(plain(t)).includes(q),go=()=>{lastq=$('#sq').value;const q=norm(lastq),el=$('#sr');if(q.length<2){el.innerHTML='<p class="soft" style="margin-top:14px">Write at least two letters.</p>';return}
+    const g=G.map(x=>[hit(x.da+' '+x.en,q)?3:x.b.some(b=>b.some(c=>typeof c==='string'&&hit(c,q)))?1:0,x]).filter(x=>x[0]).sort((a,b)=>b[0]-a[0]).slice(0,6),k=K.map(x=>[hit(x.da+' '+x.en,q)?3:x.b.some(b=>b.some(c=>typeof c==='string'&&hit(c,q)))?1:0,x]).filter(x=>x[0]).sort((a,b)=>b[0]-a[0]).slice(0,6);
+    const sm=[...Object.values(C).filter(x=>x.k==='s').map(x=>[x.da,x.en]),...LINES,...R.flatMap(r=>r.s),...G.flatMap(x=>x.b.filter(b=>b[0]==='>').map(b=>[b[1],b[2]]))].filter(x=>hit(x[0],q)||hit(x[1],q)).slice(0,8),vb=V.flatMap(x=>x.v).filter(x=>x.some(y=>norm(y).split(/[ ,]+/).includes(q))).slice(0,4),id=I.filter(x=>hit(x[1]+' '+x[3],q)).slice(0,4);
+    const sec=(t,h)=>h?`<section class="sec"><h2 lang="da">${t}</h2>${h}</section>`:'';
+    el.innerHTML='<div id="sd"></div>'+sec('Verber',vb.map(x=>exm(`${x[0]}, ${x[1]}, ${x[2]}, ${x[3]}.`,x[4])).join(''))+sec('Sætninger',sm.map(x=>exm(...x)).join(''))+sec('Faste vendinger',id.map(x=>`<p style="margin:8px 0"><b lang="da">${esc(x[1])}</b>: ${esc(x[3])}</p>`).join(''))+sec('Grammatik',g.length?`<div class="grid">${g.map(x=>gtile(x[1])).join('')}</div>`:'')+sec('Kultur',k.length?`<div class="grid">${k.map(x=>`<a class="tl" href="#k/${x[1].id}"><h3 lang="da">${esc(x[1].da)}</h3><span class="soft">${esc(x[1].en)}</span></a>`).join('')}</div>`:'')||'';
+    loadD().then(()=>{const d=$('#sd');if(!d||norm($('#sq').value)!==q)return;const L=dfind(lastq);d.innerHTML=L.length?`<section class="sec"><h2 lang="da">Ordbog</h2><div id="sx"></div></section>`:'<p class="soft" style="margin-top:14px">Not in the dictionary.</p>';if(L.length)more($('#sx'),L,dcard,5)}).catch(()=>{})};
+  let tm;$('#sq').oninput=()=>{clearTimeout(tm);tm=setTimeout(go,160)};go();if(!lastq)$('#sq').focus()};
+
+/* more: progress, settings, about */
+const settings=()=>{const m=missed(),t=day(),wk=[...Array(7)].map((_,i)=>t-6+i),mx=Math.max(600,...wk.map(d=>S.days[d]||0));
+  page(head('Mere','Progress, settings and about the app')+`<section class="sec"><h2 lang="da">Fremskridt</h2><div class="wk">${wk.map(d=>`<div>${S.days[d]?Math.max(1,Math.round(S.days[d]/60))+'′':''}<i style="height:${Math.round((S.days[d]||0)/mx*80)}px"></i>${'SMTWTFS'[new Date(d*864e5).getUTCDay()]}</div>`).join('')}</div>
+    <div class="grid">${LV.map(l=>{const a=U.filter(u=>u.lv===l),w=a.flatMap(u=>u.wi),n=w.filter(known).length;return`<div class="tl"><h3>${l}</h3><span class="soft">${n} of ${w.length} words · ${a.filter(unitDone).length} of ${a.length} lessons</span><div class="bar"><i style="width:${Math.round(n/w.length*100)}%"></i></div></div>`}).join('')}</div></section>
+    <section class="sec"><h2 lang="da">Dine fejl</h2>${m.length?`<p class="soft">${m.length} ${m.length===1?'item':'items'} you got wrong and have not yet mastered.</p><p class="row" style="margin:12px 0"><button class="go" id="mf">Practise my mistakes</button></p><ul class="li">${m.slice(0,12).map(k=>{const x=card(k);return x.k==='x'?`<li><span class="nop"></span><div><b lang="da">${md(x.da)}</b><span class="e">${md(x.en)}</span></div></li>`:word(x.da,x.inf||'',x.en,0)}).join('')}</ul>`:'<p class="soft">No open mistakes. They will show up here with a button to practise them.</p>'}</section>
+    <section class="sec"><h2 lang="da">Indstillinger</h2><div class="set">
+      <div><label for="s1">Length of a daily lesson</label><select id="s1">${[5,10,15,20].map(n=>`<option value="${n}"${S.min===n?' selected':''}>${n} minutes</option>`).join('')}</select></div>
+      <div><label for="s2">Where new lessons begin</label><select id="s2">${U.map(u=>`<option value="${u.i}"${(S.start||0)===u.i?' selected':''}>${u.lv} · ${u.i+1}. ${esc(u.da)}</option>`).join('')}</select></div>
+      <div><label for="s3">Appearance</label><select id="s3">${[['light','Day'],['dark','The blue hour (dark)'],['auto','Follow the device']].map(([v,l])=>`<option value="${v}"${S.theme===v?' selected':''}>${l}</option>`).join('')}</select></div>
+      <div><label for="s4">Text size</label><select id="s4">${[[15,'Small'],[17,'Normal'],[19,'Large'],[21,'Very large']].map(([v,l])=>`<option value="${v}"${S.fs===v?' selected':''}>${l}</option>`).join('')}</select></div></div></section>
+    <section class="sec"><h2 lang="da">Uden internet</h2><p id="of" class="soft">Checking…</p><p style="margin-top:10px"><button id="ob" hidden>Download all recordings</button></p><p class="soft small" style="margin-top:8px">To install the app: on a phone, open the browser menu and choose “Add to Home Screen”. On a computer, use the install icon in the address bar.</p></section>
+    <section class="sec"><h2 lang="da">Sikkerhedskopi</h2><p class="soft">Your progress is stored only in this browser. Save a copy to move it to another device.${canSave?'':' <b>This browser is not letting the app save.</b>'}</p><p class="row" style="margin-top:10px"><button id="ex">Save a copy</button><button id="im">Load a copy</button><input type="file" id="fi" accept="application/json,.json" hidden><button class="txt" id="rs">Start over</button></p></section>
+    <section class="sec sources"><h2 lang="da">Om appen</h2><p style="max-width:70ch">“<i lang="da">Det er så skønt at lære som at leve</i>”, it is as lovely to learn as to live, says Jens Peter Jacobsen in <i lang="da">Niels Lyhne</i>.</p>
+      <h3 style="margin-top:18px">Voices</h3><ul><li>Green dot: recordings of people, from <a href="https://huggingface.co/datasets/CoRal-project/coral-tts">CoRal-TTS</a> and <a href="https://huggingface.co/datasets/alexandrainst/nst-da">NST Danish</a>, both CC0.</li><li>No dot: a synthetic Danish voice (<a href="https://huggingface.co/CoRal-project/roest-v3-chatterbox-500m">Røst v3</a>, CoRal project), each clip checked by speech recognition against its text.</li><li>Den Danske Ordbog and Ordbog over det danske Sprog are opened on <a href="https://ordnet.dk">ordnet.dk</a>, the site of Det Danske Sprog- og Litteraturselskab. Nothing is copied from them.</li></ul>
+      <h3 style="margin-top:18px">Dictionary</h3><ul><li>From the English <a href="https://en.wiktionary.org">Wiktionary</a>, through <a href="https://kaikki.org">kaikki.org</a>, licence <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. The file dict.json is shared under the same licence.</li></ul>
+      <h3 style="margin-top:18px">Songs</h3><ul><li>N.F.S. Grundtvig, from <a href="https://xn--grundtvigsvrker-7lb.dk/">Grundtvigs Værker</a>, Aarhus University, CC0. Spelling modernised and translated for this app.</li></ul>
+      <h3 style="margin-top:18px">Pictures</h3><ul>${Object.entries(IMG).map(([f,c])=>`<li>${cap(f)} <a href="${esc(c[4])}">Source</a>, ${esc(c[5])}.</li>`).join('')}</ul>
+      <h3 style="margin-top:18px">Fonts</h3><ul><li>EB Garamond and Nunito Sans, SIL Open Font License.</li></ul></section>`);
+  $('#mf')?.addEventListener('click',()=>run({...plan({miss:1}),o:{miss:1}},'#mere'));
+  $('#s1').onchange=e=>{S.min=+e.target.value;save()};$('#s2').onchange=e=>{S.start=+e.target.value;save()};$('#s3').onchange=e=>{S.theme=e.target.value;save();look()};$('#s4').onchange=e=>{S.fs=+e.target.value;save();look()};
+  axp.then(async()=>{const of=$('#of'),ob=$('#ob'),mb=n=>Math.round(n/1e6),tot=AX.b.reduce((a,b)=>a+b[1],0),n=await have();if(!of.isConnected)return;if(!AX.b.length){of.textContent='The recordings are not available.';return}
+    if(n===AX.b.length){of.textContent='All recordings are on this device. The app works without internet.';return}of.textContent=`Lessons, grammar and dictionary already work without internet. The recordings take ${mb(tot)} MB; ${n} of ${AX.b.length} parts are on this device.`;ob.hidden=false;
+    ob.onclick=async()=>{ob.disabled=true;try{for(let i=0;i<AX.b.length;i++){ob.textContent=`Downloading ${i+1} of ${AX.b.length}…`;await bundle(i)}of.textContent='All recordings are on this device. The app works without internet.';ob.hidden=true;navigator.storage?.persist?.()}catch(e){ob.textContent='Try again';ob.disabled=false;toast('The download stopped. Check your connection.')}}});
+  $('#ex').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='at-mestre-dansk.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
+  $('#im').onclick=()=>$('#fi').click();$('#fi').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const o=JSON.parse(await f.text());if(o?.v!==1||typeof o.c!=='object')throw 0;S=clean(o);save();look();settings();toast('Your copy is loaded')}catch(x){toast('This file is not a copy made by the app')}};
+  let sure=0;$('#rs').onclick=e=>{if(!sure){sure=1;e.target.textContent='Press again to delete all progress';setTimeout(()=>{sure=0;if(e.target.isConnected)e.target.textContent='Start over'},4000);return}S=fresh();save();look();location.hash='#hjem'}};
+
+/* ---------- navigation ---------- */
+const sv=p=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const IC={hjem:'<path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10"/>',lektioner:'<path d="M4 6l8-3 8 3-8 3zM7 8v6c2 2 8 2 10 0V8M20 6v7"/>',grammatik:'<path d="M5 4h13v16H6a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1zM4 18a2 2 0 0 1 2-2h12M8 8h6"/>',udtale:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',ord:'<path d="M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5"/>',kultur:'<path d="M3 20h18M5 20V9l7-5 7 5v11M9 20v-6h6v6"/>',soeg:'<circle cx="11" cy="11" r="6.500"/><path d="M16 16l5 5"/>',mere:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M18.400 5.600l-2.100 2.100M7.700 16.300l-2.100 2.100"/>'};
+$('#nav').innerHTML=[['hjem','Hjem'],['lektioner','Lektioner'],['grammatik','Grammatik'],['udtale','Udtale'],['ord','Ordforråd'],['kultur','Kultur'],['soeg','Søg',1],['mere','Mere',1]].map(([h,l,pc])=>`<a href="#${h}"${pc?' class="pc"':''}>${sv(IC[h])}<span>${l}</span></a>`).join('');
+$('#tools').innerHTML=`<a href="#soeg" aria-label="Søg">${sv(IC.soeg)}</a><a href="#mere" aria-label="Mere">${sv(IC.mere)}</a>`;
+const SEC={l:'lektioner',laesning:'lektioner',laes:'lektioner',g:'grammatik',verber:'grammatik',k:'kultur'};
+const route=()=>{let h;try{h=decodeURIComponent(location.hash.slice(1))||'hjem'}catch(e){h='hjem'}const[a,...r]=h.split('/'),x=r.join('/');tok++;au.pause();
+  ({hjem:home,lektioner:lessons,l:()=>lesson(+x),laesning:reading,laes:()=>reader(x),grammatik:grammar,g:()=>topic(x),verber:verbs,udtale:()=>sound(x),ord:()=>vocab(x),kultur:culture,k:()=>cpage(x),soeg:search,mere:settings}[a]||home)();
+  const s=SEC[a]||a;$$('#nav a').forEach(n=>n.getAttribute('href')==='#'+s?n.setAttribute('aria-current','page'):n.removeAttribute('aria-current'));document.title=(app.querySelector('h1')?.textContent||'')+(a==='hjem'?'':' · At mestre dansk');scrollTo(0,0)};
+look();matchMedia('(prefers-color-scheme:dark)').addEventListener?.('change',look);
+addEventListener('hashchange',route);axp.then(route);
+if('serviceWorker'in navigator&&location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker?.register('sw.js').catch(()=>{});
+}
