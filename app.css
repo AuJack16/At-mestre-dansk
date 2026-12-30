@@ -71,6 +71,11 @@ figure{margin:16px 0}figure img{max-width:100%;max-height:72vh;width:auto;height
 .back{font-weight:700;text-decoration:none;display:inline-block;padding:6px 0}
 .pn{display:flex;justify-content:space-between;gap:12px;margin-top:34px;flex-wrap:wrap}
 input[type=search],input[type=text],textarea,select{width:100%;border:1.5px solid var(--line);border-radius:8px;padding:11px 15px;background:var(--card);min-height:50px}
+.dial{display:block;width:100%;max-width:540px;margin:14px auto}.dial text{font:18px "Nunito Sans",system-ui,sans-serif;fill:var(--ink)}.dial text[font-weight]{font-weight:700}.dial .dw{font-size:24px;font-weight:700;fill:var(--deep)}
+.num{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px;margin:14px 0 18px}
+.num button{display:flex;flex-direction:column;justify-content:flex-start;gap:3px;position:relative;min-height:98px;padding:11px 8px;background:var(--card);border:1px solid var(--line);color:var(--ink);font-weight:400;text-align:center}
+.num b{font:700 32px/1.05 "EB Garamond",serif;color:var(--deep);overflow-wrap:anywhere}.num .s{font-size:20px;line-height:1.7}.num span{font-size:20px;line-height:1.15;overflow-wrap:anywhere}.num small{color:var(--soft);font-size:13px;line-height:1.25}
+.num .nat::after{content:"";position:absolute;right:8px;top:8px;width:9px;height:9px;border-radius:50%;background:#2a9d5c}.num .on{background:var(--gold);border-color:var(--gold)}.num .on *{color:#15273a}
 .abc{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:16px}
 .abc>div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px 12px;display:grid;gap:7px}.abc .big1{font:700 44px/1 "EB Garamond",serif;display:flex;justify-content:space-between;align-items:center}.abc .wd{display:flex;gap:9px;align-items:center;line-height:1.2}
 .dc{padding:14px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:4px 13px;align-items:start}.dc b{font:700 1.45em/1.2 "EB Garamond",serif}.dc .m{margin-top:3px}.dc .row{grid-column:2/-1;gap:8px;margin-top:6px}.dc .btn{min-height:38px;padding:5px 13px;font-size:.88em}
