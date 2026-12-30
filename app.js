@@ -1,7 +1,7 @@
 {
 "use strict";
 const {U,G,K,R,I,V,P,A,AN,IMG,O}=DATA,$=(s,e=document)=>e.querySelector(s),$$=(s,e=document)=>[...e.querySelectorAll(s)],app=$('#app');
-const LV=['A2','B1','B2','C1'],LVN={A2:'Everyday Danish',B1:'Getting around on your own',B2:'Opinions, work and society',C1:'Nuance, style and ideas'};
+const LV=['A1','A2','B1','B2','C1'],LVN={A1:'First steps, from zero',A2:'Everyday Danish',B1:'Getting around on your own',B2:'Opinions, work and society',C1:'Nuance, style and ideas'};
 const GI=Object.fromEntries(G.map((g,i)=>[g.id,i])),KI=Object.fromEntries(K.map((k,i)=>[k.id,i])),RI=Object.fromEntries(R.map((r,i)=>[r.id,i]));
 
 /* ---------- text helpers ---------- */
@@ -17,7 +17,7 @@ const day=(d=new Date())=>Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.get
 
 /* ---------- cards: everything that can be learnt ---------- */
 const C={},hash=t=>{let h=5381;for(const c of t)h=(h*33^c.codePointAt(0))>>>0;return h.toString(36)};
-U.forEach((u,i)=>{u.i=i;u.wi=u.W.map(w=>{const id='w'+hash(u.da+w[0]);C[id]={id,k:'w',u:i,da:w[0],inf:w[1],en:w[2],g:gender(w)};return id});
+U.forEach((u,i)=>{u.i=i;u.k='u-'+hash(u.da);u.wi=u.W.map(w=>{const id='w'+hash(u.da+w[0]);C[id]={id,k:'w',u:i,da:w[0],inf:w[1],en:w[2],g:gender(w)};return id});
   u.si=u.S.map(s=>{const id='s'+hash(s[0]);C[id]={id,k:'s',u:i,da:s[0],en:s[1]};return id});
   u.xi=u.gr.flatMap(g=>G[GI[g]].b.filter(b=>b[0]==='x').map(b=>'x'+hash(b[1]+b[2])))});
 G.forEach((g,i)=>g.b.forEach(b=>{if(b[0]==='x'){const id='x'+hash(b[1]+b[2]);C[id]={id,k:'x',gi:i,bad:b[1],da:b[2],en:b[3]||''}}}));
@@ -26,17 +26,17 @@ const LINES=U.flatMap(u=>u.t.map(l=>l));
 /* ---------- memory ---------- */
 const KEY='at-mestre-dansk',GAP=[0,1,3,7,16,35,75,150];
 const OK=O.flatMap(o=>o.p.map(p=>(p.k=p[0]+'|'+p[2],p)));
-const fresh=()=>({v:1,c:{},e:{},days:{},done:{},mw:{},min:10,theme:'light',fs:17});
+const fresh=()=>({v:2,c:{},e:{},days:{},done:{},mw:{},min:10,theme:'light',fs:17});
 let S=fresh(),canSave=true;
 const txt=t=>String(t??'').slice(0,300);
 const clean=o=>{const r=fresh(),n=x=>Number.isFinite(x)&&x>=0;if(!o||typeof o!=='object')return r;
   if([5,10,15,20].includes(o.min))r.min=o.min;if(['light','dark','auto'].includes(o.theme))r.theme=o.theme;if([15,17,19,21].includes(o.fs))r.fs=o.fs;
-  if(Number.isInteger(o.start)&&o.start>=0&&o.start<U.length)r.start=o.start;if(o.en===0)r.en=0;
+  const old=U.filter(u=>u.lv!=='A1');if(o.v===1){if(o.start>0&&old[o.start])r.start=old[o.start].k}else if(U.some(u=>u.k===o.start))r.start=o.start;if(o.en===0)r.en=0;
   for(const k of Object.keys(o.mw||{}).slice(0,5000)){const w=o.mw[k];if(k!=='__proto__'&&Array.isArray(w)&&w[0])r.mw[txt(k)]=[txt(w[0]),txt(w[1]),txt(w[2])]}
   for(const k in o.c||{}){const c=o.c[k];if((C[k]||(k.startsWith('m:')&&Object.hasOwn(r.mw,k.slice(2))))&&Array.isArray(c)&&c.length===4&&c.every(n)&&c[0]>=1)r.c[k]=[Math.min(c[0]|0,GAP.length-1),...c.slice(1)]}
   for(const {k} of OK){const c=Object.hasOwn(o.e||{},k)&&o.e[k];if(Array.isArray(c)&&c.length===3&&c.every(n))r.e[k]=c}
   for(const k in o.days||{})if(/^\d{5}$/.test(k)&&n(o.days[k]))r.days[k]=o.days[k];
-  for(const k in o.done||{})if(/^[a-zæøå0-9-]{1,40}$/i.test(k))r.done[k]=1;return r};
+  for(const k in o.done||{})if(o.v===1&&/^t\d+$/.test(k)){if(old[k.slice(1)])r.done[old[k.slice(1)].k]=1}else if(/^[a-zæøå0-9-]{1,40}$/i.test(k))r.done[k]=1;return r};
 try{const s=localStorage.getItem(KEY);if(s)S=clean(JSON.parse(s))}catch(e){canSave=false}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));canSave=true}catch(e){canSave=false}};
 const card=id=>C[id]||(id.startsWith('m:')&&S.mw[id.slice(2)]?(w=>({id,k:'w',my:1,da:w[0],inf:w[1],en:w[2],g:gender(w)}))(S.mw[id.slice(2)]):null);
@@ -126,7 +126,7 @@ const blocks=B=>{let h='',i=0;while(i<B.length){const b=B[i],k=b[0];
 const head=(da,en,back)=>`<header class="top1">${back?`<a class="back" href="${back[0]}">‹ ${back[1]}</a>`:''}<h1 lang="da">${esc(da)}</h1><p class="soft">${md(en)}</p></header>`;
 const page=h=>{app.innerHTML=`<div class="in">${h}</div>`};
 const lvb=l=>`<span class="lv">${l}</span>`;
-const quizq=(q,n)=>{const o=shuf([q[1],q[2],q[3]]);return`<div class="q" data-q="${esc(q[1])}"><p lang="da">${n+1}. ${esc(q[0])}</p><div class="opts">${o.map(x=>`<button lang="da" data-o="${esc(x)}">${esc(x)}</button>`).join('')}</div></div>`};
+const quizq=(q,n,en)=>{const o=shuf([q[1],q[2],q[3]]);return`<div class="q" data-q="${esc(q[1])}"><p${en?'':' lang="da"'}>${n+1}. ${esc(q[0])}</p><div class="opts">${o.map(x=>`<button lang="da" data-o="${esc(x)}">${esc(x)}</button>`).join('')}</div></div>`};
 const quizon=(root,done)=>{let left=$$('.q',root).length,good=0;$$('.q',root).forEach(q=>q.onclick=e=>{const b=e.target.closest('[data-o]');if(!b||b.disabled)return;const ok=b.dataset.o===q.dataset.q;$$('button',q).forEach(x=>{x.disabled=true;if(x.dataset.o===q.dataset.q)x.classList.add('ok')});if(ok)good++;else b.classList.add('no');if(!--left&&done)done(good)})};
 /* a text or a dialogue, line by line */
 const story=(L,dia,who)=>`<div class="row" style="margin:14px 0"><button class="go" data-all>▶ Listen to all</button><button data-en aria-pressed="${S.en!==0}">${S.en===0?'Show English':'Hide English'}</button></div><div class="story${S.en===0?' noen':''}">${L.map((l,i)=>`<div class="ln${dia&&i%2?' b':''}" data-l="${i}">${spk(l[0])}<div class="d" lang="da">${esc(l[0])}</div><div class="t">${esc(l[1])}</div></div>`).join('')}</div>`;
@@ -138,9 +138,9 @@ const storyon=(root,L)=>{const box=$('.story',root),en=$('[data-en]',root),all=$
 
 /* ---------- today's plan ---------- */
 const LIM={5:[8,4,2],10:[14,7,3],15:[20,10,4],20:[28,13,5]};
-const unitDone=u=>[...u.wi,...u.si].every(known)&&S.done['t'+u.i];
-const share=u=>{const a=[...u.wi,...u.si];return(a.filter(known).length+(S.done['t'+u.i]?3:0))/(a.length+3)};
-const current=()=>{const s=S.start||0;return U.slice(s).find(u=>!unitDone(u))||U.find(u=>!unitDone(u))||null};
+const unitDone=u=>[...u.wi,...u.si].every(known)&&S.done[u.k];
+const share=u=>{const a=[...u.wi,...u.si];return(a.filter(known).length+(S.done[u.k]?3:0))/(a.length+3)};
+const current=()=>{const s=Math.max(0,U.findIndex(u=>u.k===S.start));return U.slice(s).find(u=>!unitDone(u))||U.find(u=>!unitDone(u))||null};
 const plan=(o={})=>{const[cap,nw,ns]=LIM[S.min],t=day(),q=[];
   let due=o.miss?missed():Object.keys(S.c).filter(k=>S.c[k][1]<=t&&card(k)&&(!o.u||(card(k).u===o.u.i))).sort((a,b)=>S.c[a][1]-S.c[b][1]||S.c[a][0]-S.c[b][0]);
   const total=due.length;due=due.slice(0,o.miss?20:cap);const u=o.miss?null:o.u||current(),half=total>cap?.5:1;
@@ -148,7 +148,7 @@ const plan=(o={})=>{const[cap,nw,ns]=LIM[S.min],t=day(),q=[];
   const sent=u&&u.wi.filter(known).length+words.length>=u.wi.length*.4?u.si.filter(k=>!known(k)).slice(0,ns):[];
   const mine=o.miss||o.u?[]:Object.keys(S.mw).map(k=>'m:'+k).filter(k=>!known(k)).slice(0,4);
   const rule=u?u.xi.filter(k=>!known(k)).slice(0,2):[];
-  const text=u&&wl<=words.length&&!S.done['t'+u.i]&&u.si.filter(k=>!known(k)).length<=sent.length?u:null;
+  const text=u&&wl<=words.length&&!S.done[u.k]&&u.si.filter(k=>!known(k)).length<=sent.length?u:null;
   return{due,total,words,sent,mine,rule,text,u,extra:o.u&&!due.length&&!words.length&&!sent.length&&!text?shuf([...u.wi,...u.si]).slice(0,14):[]}};
 const missed=()=>Object.keys(S.c).filter(k=>S.c[k][3]>0&&S.c[k][0]<4&&card(k)).sort((a,b)=>S.c[b][3]-S.c[a][3]);
 const kind=(x,b,n)=>x.k==='x'?'fix':x.k==='s'?(b<=1?'build':b===2?'gap':b===3?'dict':['build','gap','dict','say'][n%4]):(b<=1?'hear':b===2?(x.g&&n%2?'gender':'pick'):b===3?'type':['type','pick','gender','hear'][n%4]);
@@ -159,7 +159,7 @@ const steps=p=>{const q=[],add=(t,k,id,first)=>q.push({t,k,id,first});let t=0;
   p.rule.forEach((id,i)=>{add(s0+i*4,'fix',id,1)});
   p.sent.forEach((id,i)=>{const s=s0+3+i*3.4;add(s,'intro',id);add(s+1.6,'build',id,1);add(s+7,i%2?'gap':'dict',id)});
   p.extra.forEach((id,i)=>{const x=card(id);add(i,x.k==='s'?['build','gap','dict','say'][i%4]:['type','hear','pick',x.g?'gender':'type'][i%4],id)});
-  q.sort((a,b)=>a.t-b.t);if(p.text)q.push({k:'text',id:'t'+p.text.i,u:p.text});return q};
+  q.sort((a,b)=>a.t-b.t);if(p.text)q.push({k:'text',id:p.text.k,u:p.text});return q};
 const mins=p=>Math.max(1,Math.round((p.due.length*11+(p.words.length+p.mine.length)*38+p.sent.length*50+p.rule.length*14+(p.text?90:0)+p.extra.length*13)/60));
 
 /* ---------- a session ---------- */
@@ -214,7 +214,7 @@ const run=(p,back='#hjem')=>{const q=steps(p);if(!q.length){location.hash=back;r
     fix(s,x){const o=shuf([x.da,x.bad]);st.innerHTML=`<p class="ask">Grammar: which one is correct?</p><p class="soft">${esc(G[x.gi].en)}</p><div class="opts"></div>`;choose(s,o.map(y=>`<span lang="da">${md(y)}</span>`),o.indexOf(x.da),`<b lang="da">${md(x.da)}</b><br>${md(x.en)} <a href="#g/${G[x.gi].id}">Read the rule</a>`)},
     say(s,x){st.innerHTML=`<p class="ask">Say it in Danish, then listen</p><p class="big" style="font-size:clamp(24px,5vw,32px)">${esc(x.en)}</p><div id="sol"></div>`;foot('<button class="go" id="go">Show the answer</button>');
       const show=()=>{$('#sol').innerHTML=`<div class="card"><div class="big" lang="da" style="font-size:clamp(24px,5vw,32px)">${esc(x.da)}</div>${both(x.da)}${recb()}</div>`;recon($('#sol'));play(x.da);foot('<span class="msg soft">Did you say it like that?</span><button id="bad">Not yet</button><button class="go" id="ok">Yes</button>');$('#ok').onclick=()=>result(s,true,full(x));$('#bad').onclick=()=>result(s,false,full(x));key=e=>{if(e.key==='1')$('#ok').click();if(e.key==='2')$('#bad').click()}};$('#go').onclick=show;key=e=>{if(e.key==='Enter'){e.preventDefault();show()}}},
-    text(s){const u=s.u;seen.add(s.id);st.style.justifyContent='flex-start';st.innerHTML=`<p class="ask">Read and listen</p><h2 lang="da">${esc(u.T[0])}</h2><p class="soft">${esc(u.T[1])}</p>${story(u.t,u.d)}${u.Q.map(quizq).join('')}`;storyon(st,u.t);foot('<span class="msg soft">Answer the questions to finish.</span><button class="go" id="go" disabled>Continue</button>');quizon(st,n=>{S.done['t'+u.i]=1;save();foot(`<div class="msg"><h3>${n} of ${u.Q.length}</h3></div><button class="go" id="go"></button>`,'ok');go()})}};
+    text(s){const u=s.u;seen.add(s.id);st.style.justifyContent='flex-start';st.innerHTML=`<p class="ask">Read and listen</p><h2 lang="da">${esc(u.T[0])}</h2><p class="soft">${esc(u.T[1])}</p>${story(u.t,u.d)}${u.Q.map((q,n)=>quizq(q,n,u.lv==='A1')).join('')}`;storyon(st,u.t);foot('<span class="msg soft">Answer the questions to finish.</span><button class="go" id="go" disabled>Continue</button>');quizon(st,n=>{S.done[u.k]=1;save();foot(`<div class="msg"><h3>${n} of ${u.Q.length}</h3></div><button class="go" id="go"></button>`,'ok');go()})}};
   const step=()=>{const s=q[i],x=s.k==='text'?null:card(s.id);tok++;au.pause();st.style.justifyContent='';$('.stop .bar i').style.width=Math.round(i/q.length*100)+'%';scrollTo(0,0);if(s.k!=='text'&&!x)return next();E[s.k](s,x)};
   const end=()=>{log();const n=[...seen].filter(k=>known(k)).length;st.style.justifyContent='';$('.stop .bar i').style.width='100%';key=null;
     st.innerHTML=`<div class="card">${IMG['mere.jpg']?'<img src="mere.jpg" alt="" style="width:100%;max-height:230px;object-fit:cover;border-radius:8px">':''}<h2 lang="da">Godt gået!</h2><p>${n} ${n===1?'item':'items'} practised${miss.size?`, ${miss.size} to look at again`:', no mistakes'}.</p><p class="soft">${streak()} ${streak()===1?'day':'days'} in a row</p></div>`;
@@ -229,30 +229,30 @@ const streak=()=>{let d=day(),n=0;if(!S.days[d])d--;while(S.days[d]){n++;d--}ret
 /* ---------- pages ---------- */
 const home=()=>{const p=plan(),u=p.u,n=p.words.length+p.sent.length+p.mine.length,w=Object.keys(S.c).filter(k=>card(k)?.k==='w').length,first=!Object.keys(S.c).length&&S.start===undefined;
   const wd=(ws=>ws[day()%ws.length])(Object.values(C).filter(x=>x.k==='w'));
-  app.innerHTML=`<section class="hero"><img src="hero.jpg" alt="${esc(IMG['hero.jpg'][0])}" fetchpriority="high"><div class="in"><h1 lang="da">At mestre dansk</h1><p>${first?'Danish from A2 to C1, a little every day.':u?`Next: <b lang="da">${esc(u.da)}</b><br>${esc(u.en)}`:'You have been through every lesson. Keep reviewing.'}</p>
+  app.innerHTML=`<section class="hero"><img src="hero.jpg" alt="${esc(IMG['hero.jpg'][0])}" fetchpriority="high"><div class="in"><h1 lang="da">At mestre dansk</h1><p>${first?'Danish from A1 to C1, a little every day.':u?`Next: <b lang="da">${esc(u.da)}</b><br>${esc(u.en)}`:'You have been through every lesson. Keep reviewing.'}</p>
     ${first?'':`<button class="go" id="start">${p.due.length||n||p.text?`Dagens lektion · ${mins(p)} min`:'Øv lidt mere'}</button>`}</div></section><div class="in">
-    ${first?`<section><h2 lang="da">Hvor begynder du?</h2><p class="soft">Read the sentences. Start at the first one that makes you stop and think. You can change it later in Mere.</p><div class="grid">${[['A2','Jeg har boet i Danmark i tre måneder, og jeg cykler på arbejde.'],['B1','Da vi kom frem, var butikken lukket, så vi måtte vente til næste dag.'],['B2','Selvom forslaget blev kritiseret, blev det vedtaget med et snævert flertal.'],['C1','Havde han vidst, hvad det ville koste ham, var han næppe gået ind i sagen.']].map(([l,t])=>`<button class="tl" data-lv="${l}"><h3>${l} <small>${LVN[l]}</small></h3><span lang="da">${t}</span></button>`).join('')}</div></section>`
+    ${first?`<section><h2 lang="da">Hvor begynder du?</h2><p class="soft">New to Danish? Choose A1. Otherwise read the sentences and start at the first one that makes you stop and think. You can change it later in Mere.</p><div class="grid">${[['A1',''],['A2','Jeg har boet i Danmark i tre måneder, og jeg cykler på arbejde.'],['B1','Da vi kom frem, var butikken lukket, så vi måtte vente til næste dag.'],['B2','Selvom forslaget blev kritiseret, blev det vedtaget med et snævert flertal.'],['C1','Havde han vidst, hvad det ville koste ham, var han næppe gået ind i sagen.']].map(([l,t])=>`<button class="tl" data-lv="${l}"><h3>${l} <small>${LVN[l]}</small></h3>${t?`<span lang="da">${t}</span>`:'<span>I have never studied Danish.</span>'}</button>`).join('')}</div></section>`
     :`<div class="stats"><div><b>${streak()}</b>${streak()===1?'day':'days'} in a row</div><div><b>${w}</b>words started</div><div><b>${U.filter(unitDone).length}/${U.length}</b>lessons finished</div><div><b>${p.total}</b>to review today</div></div>`}
     ${u&&!first?`<section class="sec"><h2 lang="da">Videre herfra</h2><div class="grid">${U.slice(u.i,u.i+3).map(utile).join('')}</div></section>`:''}
     <section class="sec"><h2 lang="da">Dagens ord</h2><ul class="li">${word(wd.da,wd.inf,wd.en)}</ul></section>
     <section class="sec"><h2 lang="da">Gå på opdagelse</h2><div class="grid">${[['#kultur','kbh2.jpg','Kultur','Copenhagen, history, literature, LEGO'],['#laesning','lektioner.jpg','Læsning','Five stories to read and listen to'],['#udtale','sprog.jpg','Udtale','The alphabet and the sounds']].map(([h,f,d,e])=>`<a class="tl pic" href="${h}"><img src="${f}" alt="" loading="lazy"><div><h3 lang="da">${d}</h3><span class="soft">${e}</span></div></a>`).join('')}</div></section>
     <p class="credit">Top: ${cap('hero.jpg')}</p></div>`;
   $('#start')?.addEventListener('click',()=>{const x=plan();if(steps(x).length)run(x);else{const all=Object.keys(S.c).filter(card);run({due:[],words:[],sent:[],mine:[],rule:[],text:null,extra:shuf(all).slice(0,14)})}});
-  $$('[data-lv]').forEach(b=>b.onclick=()=>{S.start=U.findIndex(u=>u.lv===b.dataset.lv);save();home();scrollTo(0,0)})};
+  $$('[data-lv]').forEach(b=>b.onclick=()=>{S.start=U.find(u=>u.lv===b.dataset.lv).k;save();home();scrollTo(0,0)})};
 const utile=u=>`<a class="tl" href="#l/${u.i+1}"><h3 lang="da">${u.i+1}. ${esc(u.da)}</h3><span class="soft">${esc(u.en)}</span><div class="bar"><i style="width:${Math.round(share(u)*100)}%"></i></div></a>`;
-const lessons=()=>{page(head('Lektioner',`${U.length} lessons from A2 to C1. Each has words, real sentences, a text or dialogue, and questions.`)+`<p class="row" style="margin-top:14px"><a class="btn" href="#laesning">Læsning: five longer texts</a></p>`+LV.map(l=>`<section class="sec" id="${l}"><h2>${l} <span class="soft" style="font-size:.7em">${LVN[l]}</span></h2><div class="grid">${U.filter(u=>u.lv===l).map(utile).join('')}</div></section>`).join(''))};
+const lessons=()=>{page(head('Lektioner',`${U.length} lessons from A1 to C1. Each has words, short sentences, a text or dialogue, and questions.`)+`<p class="row" style="margin-top:14px"><a class="btn" href="#laesning">Læsning: five longer texts</a></p>`+LV.map(l=>`<section class="sec" id="${l}"><h2>${l} <span class="soft" style="font-size:.7em">${LVN[l]}</span></h2><div class="grid">${U.filter(u=>u.lv===l).map(utile).join('')}</div></section>`).join(''))};
 const lesson=n=>{const u=U[n-1];if(!u)return lessons();page(head(u.da,u.en,['#lektioner','Lektioner'])+`<p style="margin-top:10px">${lvb(u.lv)} ${md(u.bl)}</p><p class="row" style="margin:18px 0"><button class="go" id="pr">Practise this lesson</button></p>
     <section class="sec"><h2 lang="da">Ord</h2><ul class="li">${u.W.map(w=>word(...w)).join('')}</ul></section>
-    <section class="sec"><h2 lang="da">Sætninger</h2><p class="soft">Recorded by people reading everyday Danish.</p>${u.S.map(s=>exm(...s)).join('')}</section>
-    <section class="sec" id="tx"><h2 lang="da">${esc(u.T[0])}</h2><p class="soft">${esc(u.T[1])}</p>${story(u.t,u.d)}${u.Q.map(quizq).join('')}<p id="qr" class="q" role="status"></p></section>
+    <section class="sec"><h2 lang="da">Sætninger</h2><p class="soft">${u.lv==='A1'?'Listen, then say each one out loud. A green dot means a person is speaking.':'Recorded by people reading everyday Danish.'}</p>${u.S.map(s=>exm(...s)).join('')}</section>
+    <section class="sec" id="tx"><h2 lang="da">${esc(u.T[0])}</h2><p class="soft">${esc(u.T[1])}</p>${story(u.t,u.d)}${u.Q.map((q,n)=>quizq(q,n,u.lv==='A1')).join('')}<p id="qr" class="q" role="status"></p></section>
     <section class="sec"><h2 lang="da">Grammatik</h2><div class="grid">${u.gr.map(g=>gtile(G[GI[g]])).join('')}</div></section>
     <div class="pn">${n>1?`<a class="btn" href="#l/${n-1}">‹ ${esc(U[n-2].da)}</a>`:'<span></span>'}${n<U.length?`<a class="btn" href="#l/${+n+1}">${esc(U[n].da)} ›</a>`:''}</div>`);
-  $('#pr').onclick=()=>run({...plan({u}),o:{u}},'#l/'+n);storyon($('#tx'),u.t);quizon($('#tx'),g=>{S.done['t'+u.i]=1;save();$('#qr').textContent=`${g} of ${u.Q.length} correct.`})};
+  $('#pr').onclick=()=>run({...plan({u}),o:{u}},'#l/'+n);storyon($('#tx'),u.t);quizon($('#tx'),g=>{S.done[u.k]=1;save();$('#qr').textContent=`${g} of ${u.Q.length} correct.`})};
 const reading=()=>page(head('Læsning','Longer texts, from an easy retelling to Johannes V. Jensen. Every sentence can be played.',['#lektioner','Lektioner'])+`<div class="grid">${R.map(r=>`<a class="tl" href="#laes/${r.id}"><h3 lang="da">${esc(r.da)}</h3><span class="soft">${esc(r.en)}</span><span>${lvb(r.lv)} ${S.done['r-'+r.id]?'✓ read':''}</span></a>`).join('')}</div>`);
-const reader=id=>{const r=R[RI[id]];if(!r)return reading();page(head(r.da,r.en,['#laesning','Læsning'])+`<p style="margin-top:10px">${lvb(r.lv)} ${md(r.intro)}</p><section class="sec"><h2 lang="da">Ord</h2><ul class="li">${r.W.map(w=>word(...w)).join('')}</ul></section><section class="sec" id="tx"><h2 lang="da">Tekst</h2>${story(r.s,0)}${r.Q.map(quizq).join('')}<p id="qr" class="q" role="status"></p></section>`);
+const reader=id=>{const r=R[RI[id]];if(!r)return reading();page(head(r.da,r.en,['#laesning','Læsning'])+`<p style="margin-top:10px">${lvb(r.lv)} ${md(r.intro)}</p><section class="sec"><h2 lang="da">Ord</h2><ul class="li">${r.W.map(w=>word(...w)).join('')}</ul></section><section class="sec" id="tx"><h2 lang="da">Tekst</h2>${story(r.s,0)}${r.Q.map((q,n)=>quizq(q,n)).join('')}<p id="qr" class="q" role="status"></p></section>`);
   storyon($('#tx'),r.s);quizon($('#tx'),g=>{S.done['r-'+r.id]=1;save();$('#qr').textContent=`${g} of ${r.Q.length} correct.`})};
 
-const GG=[...new Set(G.map(g=>g.g))],GE={Substantiver:'Nouns',Adjektiver:'Adjectives',Pronominer:'Pronouns',Verber:'Verbs','Sætningen':'The sentence','Småord':'Small words',Avanceret:'Advanced'};
+const GG=[...new Set(G.map(g=>g.g))],GE={Begyndelsen:'Start here',Substantiver:'Nouns',Adjektiver:'Adjectives',Pronominer:'Pronouns',Verber:'Verbs','Sætningen':'The sentence','Småord':'Small words',Avanceret:'Advanced'};
 const gtile=g=>`<a class="tl" href="#g/${g.id}"><h3 lang="da">${esc(g.da)}</h3><span class="soft">${esc(g.en)}</span><span style="margin-top:4px">${lvb(g.lv)}${S.done['g-'+g.id]?' ✓':''}</span></a>`;
 const grammar=()=>{page(head('Grammatik',`${G.length} topics, explained step by step, with examples you can listen to.`)+`<div class="tabs" id="gl">${['All',...LV].map((l,i)=>`<button aria-pressed="${!i}" data-l="${l}">${l}</button>`).join('')}<a href="#verber">Verber: the irregular verbs</a></div><div id="gb"></div>`);
   const draw=l=>{$('#gb').innerHTML=GG.map(g=>{const t=G.filter(x=>x.g===g&&(l==='All'||x.lv===l));return t.length?`<section class="sec"><h2 lang="da">${esc(g)} <span class="soft" style="font-size:.7em">${GE[g]||''}</span></h2><div class="grid">${t.map(gtile).join('')}</div></section>`:''}).join('')};draw('All');
@@ -351,7 +351,7 @@ const settings=()=>{const m=missed(),t=day(),wk=[...Array(7)].map((_,i)=>t-6+i),
     <section class="sec"><h2 lang="da">Dine fejl</h2>${m.length?`<p class="soft">${m.length} ${m.length===1?'item':'items'} you got wrong and have not yet mastered.</p><p class="row" style="margin:12px 0"><button class="go" id="mf">Practise my mistakes</button></p><ul class="li">${m.slice(0,12).map(k=>{const x=card(k);return x.k==='x'?`<li><span class="nop"></span><div><b lang="da">${md(x.da)}</b><span class="e">${md(x.en)}</span></div></li>`:word(x.da,x.inf||'',x.en,0)}).join('')}</ul>`:'<p class="soft">No open mistakes. They will show up here with a button to practise them.</p>'}</section>
     <section class="sec"><h2 lang="da">Indstillinger</h2><div class="set">
       <div><label for="s1">Length of a daily lesson</label><select id="s1">${[5,10,15,20].map(n=>`<option value="${n}"${S.min===n?' selected':''}>${n} minutes</option>`).join('')}</select></div>
-      <div><label for="s2">Where new lessons begin</label><select id="s2">${U.map(u=>`<option value="${u.i}"${(S.start||0)===u.i?' selected':''}>${u.lv} · ${u.i+1}. ${esc(u.da)}</option>`).join('')}</select></div>
+      <div><label for="s2">Where new lessons begin</label><select id="s2">${U.map(u=>`<option value="${u.k}"${(S.start||U[0].k)===u.k?' selected':''}>${u.lv} · ${u.i+1}. ${esc(u.da)}</option>`).join('')}</select></div>
       <div><label for="s4">Text size</label><select id="s4">${[[15,'Small'],[17,'Normal'],[19,'Large'],[21,'Very large']].map(([v,l])=>`<option value="${v}"${S.fs===v?' selected':''}>${l}</option>`).join('')}</select></div></div></section>
     <section class="sec"><h2 lang="da">Uden internet</h2><p id="of" class="soft">Checking…</p><p style="margin-top:10px"><button id="ob" hidden>Download all recordings</button></p><p class="soft small" style="margin-top:8px">To install the app: on a phone, open the browser menu and choose “Add to Home Screen”. On a computer, use the install icon in the address bar.</p></section>
     <section class="sec"><h2 lang="da">Sikkerhedskopi</h2><p class="soft">Your progress is stored only in this browser. Save a copy to move it to another device.${canSave?'':' <b>This browser is not letting the app save.</b>'}</p><p class="row" style="margin-top:10px"><button id="ex">Save a copy</button><button id="im">Load a copy</button><input type="file" id="fi" accept="application/json,.json" hidden><button class="txt" id="rs">Start over</button></p></section>
@@ -362,7 +362,7 @@ const settings=()=>{const m=missed(),t=day(),wk=[...Array(7)].map((_,i)=>t-6+i),
       <h3 style="margin-top:18px">Pictures</h3><ul>${Object.entries(IMG).map(([f,c])=>`<li>${cap(f)} <a href="${esc(c[4])}">Source</a>, ${esc(c[5])}.</li>`).join('')}</ul>
       <h3 style="margin-top:18px">Fonts</h3><ul><li>EB Garamond and Nunito Sans, SIL Open Font License.</li></ul></section>`);
   $('#mf')?.addEventListener('click',()=>run({...plan({miss:1}),o:{miss:1}},'#mere'));
-  $('#s1').onchange=e=>{S.min=+e.target.value;save()};$('#s2').onchange=e=>{S.start=+e.target.value;save()};$('#s4').onchange=e=>{S.fs=+e.target.value;save();look()};
+  $('#s1').onchange=e=>{S.min=+e.target.value;save()};$('#s2').onchange=e=>{S.start=e.target.value;save()};$('#s4').onchange=e=>{S.fs=+e.target.value;save();look()};
   axp.then(async()=>{const of=$('#of'),ob=$('#ob'),mb=n=>Math.round(n/1e6),tot=AX.b.reduce((a,b)=>a+b[1],0),n=await have();if(!of.isConnected)return;if(!AX.b.length){of.textContent='The recordings are not available.';return}
     if(n===AX.b.length){of.textContent='All recordings are on this device. The app works without internet.';return}of.textContent=`Lessons, grammar and dictionary already work without internet. The recordings take ${mb(tot)} MB; ${n} of ${AX.b.length} parts are on this device.`;ob.hidden=false;
     ob.onclick=async()=>{ob.disabled=true;try{for(let i=0;i<AX.b.length;i++){ob.textContent=`Downloading ${i+1} of ${AX.b.length}…`;await bundle(i)}of.textContent='All recordings are on this device. The app works without internet.';ob.hidden=true;navigator.storage?.persist?.()}catch(e){ob.textContent='Try again';ob.disabled=false;toast('The download stopped. Check your connection.')}}});

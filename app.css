@@ -126,3 +126,4 @@ mark{background:var(--gold);color:#15273a;border-radius:3px;padding:0 2px}
 .two2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.ch{flex-direction:column;gap:2px;min-height:104px;background:var(--card);border:1.5px solid var(--line);color:var(--ink);font-weight:400;padding:12px 8px}.ch b{font:700 32px/1.1 "EB Garamond",serif;overflow-wrap:anywhere}.ch span{color:var(--soft);font-size:.92em;line-height:1.25}
 .ch.ok{background:var(--okb);border-color:var(--ok)}.ch.no{background:var(--nob);border-color:var(--red)}.ch:disabled{opacity:1;cursor:default}
 .ev{margin-top:16px;padding:16px 18px;border-radius:8px;background:var(--card);border:1px solid var(--line);display:grid;gap:10px}.ev.ok{border-color:var(--ok)}.ev.no{border-color:var(--red)}.ev .go{justify-self:start}
+.tl{justify-content:stretch}

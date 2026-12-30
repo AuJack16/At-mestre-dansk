@@ -1,6 +1,6 @@
 # At mestre dansk
 
-A free app to learn Danish from A2 to C1, on a computer or a phone. No account, no server: everything runs in the browser and progress stays on the device.
+A free app to learn Danish from A1 to C1, on a computer or a phone. No account, no server: everything runs in the browser and progress stays on the device.
 
 - **Lektioner**: 61 lessons with words, sentences recorded by people, texts, dialogues and questions
 - **Grammatik**: 64 topics with explanations, right/wrong pairs and exercises, plus 104 irregular verbs
