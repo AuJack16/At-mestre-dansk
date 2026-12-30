@@ -1,6 +1,6 @@
 {
 "use strict";
-const {U,G,K,R,I,V,P,A,AN,IMG}=DATA,$=(s,e=document)=>e.querySelector(s),$$=(s,e=document)=>[...e.querySelectorAll(s)],app=$('#app');
+const {U,G,K,R,I,V,P,A,AN,IMG,O}=DATA,$=(s,e=document)=>e.querySelector(s),$$=(s,e=document)=>[...e.querySelectorAll(s)],app=$('#app');
 const LV=['A2','B1','B2','C1'],LVN={A2:'Everyday Danish',B1:'Getting around on your own',B2:'Opinions, work and society',C1:'Nuance, style and ideas'};
 const GI=Object.fromEntries(G.map((g,i)=>[g.id,i])),KI=Object.fromEntries(K.map((k,i)=>[k.id,i])),RI=Object.fromEntries(R.map((r,i)=>[r.id,i]));
 
@@ -25,7 +25,8 @@ const LINES=U.flatMap(u=>u.t.map(l=>l));
 
 /* ---------- memory ---------- */
 const KEY='at-mestre-dansk',GAP=[0,1,3,7,16,35,75,150];
-const fresh=()=>({v:1,c:{},days:{},done:{},mw:{},min:10,theme:'light',fs:17});
+const OK=O.flatMap(o=>o.p.map(p=>(p.k=p[0]+'|'+p[2],p)));
+const fresh=()=>({v:1,c:{},e:{},days:{},done:{},mw:{},min:10,theme:'light',fs:17});
 let S=fresh(),canSave=true;
 const txt=t=>String(t??'').slice(0,300);
 const clean=o=>{const r=fresh(),n=x=>Number.isFinite(x)&&x>=0;if(!o||typeof o!=='object')return r;
@@ -33,6 +34,7 @@ const clean=o=>{const r=fresh(),n=x=>Number.isFinite(x)&&x>=0;if(!o||typeof o!==
   if(Number.isInteger(o.start)&&o.start>=0&&o.start<U.length)r.start=o.start;if(o.en===0)r.en=0;
   for(const k of Object.keys(o.mw||{}).slice(0,5000)){const w=o.mw[k];if(k!=='__proto__'&&Array.isArray(w)&&w[0])r.mw[txt(k)]=[txt(w[0]),txt(w[1]),txt(w[2])]}
   for(const k in o.c||{}){const c=o.c[k];if((C[k]||(k.startsWith('m:')&&Object.hasOwn(r.mw,k.slice(2))))&&Array.isArray(c)&&c.length===4&&c.every(n)&&c[0]>=1)r.c[k]=[Math.min(c[0]|0,GAP.length-1),...c.slice(1)]}
+  for(const {k} of OK){const c=Object.hasOwn(o.e||{},k)&&o.e[k];if(Array.isArray(c)&&c.length===3&&c.every(n))r.e[k]=c}
   for(const k in o.days||{})if(/^\d{5}$/.test(k)&&n(o.days[k]))r.days[k]=o.days[k];
   for(const k in o.done||{})if(/^[a-zæøå0-9-]{1,40}$/i.test(k))r.done[k]=1;return r};
 try{const s=localStorage.getItem(KEY);if(s)S=clean(JSON.parse(s))}catch(e){canSave=false}
@@ -268,12 +270,41 @@ const verbs=()=>{const n=V.reduce((a,g)=>a+g.v.length,0);page(head('Verber',`${n
   $('#vq').oninput=e=>draw(e.target.value);$('#vh').onclick=e=>{const on=$('#vb').classList.toggle('hid');e.target.setAttribute('aria-pressed',on);e.target.textContent=on?'Show past forms':'Hide past forms'};$('#vb').onclick=e=>e.target.closest('.pa')?.classList.toggle('show')};
 
 /* pronunciation */
-const sound=t=>{const tabs=`<div class="tabs"><a href="#udtale"${t?'':' aria-current="page"'}>Alfabetet</a>${P.map(p=>`<a href="#udtale/${p.id}"${t===p.id?' aria-current="page"':''} lang="da">${esc(p.da)}</a>`).join('')}</div>`;
+const uTabs=t=>{const L=[['','Alfabetet'],...P.map(p=>[p.id,p.da])];L.splice(2,0,['lyt','Hvad hører du?']);return`<div class="tabs">${L.map(([i,n])=>`<a href="#udtale${i?'/'+i:''}"${t===i?' aria-current="page"':''} lang="da">${esc(n)}</a>`).join('')}</div>`};
+/* the ear-training game: hear one word of a pair, say which one it was */
+const vox=w=>{const v=[w,w+'#2',w+'#3'].filter(k=>AX.i[k]?.[3]);return v.length?v:[w]};
+const got=p=>(S.e[p.k]?.[2]||0)>1,heard=L=>L.filter(got).length;
+const OP=OK.filter((p,i)=>OK.findIndex(q=>q.k===p.k)===i);
+const pcmp=p=>`<div class="cmp">${[0,2].map(j=>`<div>${spk(p[j])}<span><b lang="da">${esc(p[j])}</b><br><span class="soft small">${esc(p[j+1])}</span></span></div>`).join('')}</div>`;
+const ear=id=>{const o=O.find(x=>x.id===id),tb=uTabs('lyt'),n=OP.length;
+  if(!o){const miss=OP.filter(p=>S.e[p.k]&&!S.e[p.k][2]).length;page(head('Hvad hører du?','Train your ear with words that sound almost the same',['#udtale','Udtale'])+tb+`<p style="max-width:66ch;margin-top:16px">You hear one word and choose which of the two it was. Sounds that you cannot tell apart are very hard to say, so train your ear first. The words are said by different people, because in real life everybody sounds a little different.</p>
+    <div class="row" style="margin:18px 0 6px"><button class="go" id="mix">▶ Mixed round, 10 words</button><span class="soft">${heard(OP)} of ${n} pairs safe${miss?`, ${miss} missed last time`:''}</span></div>
+    <div class="grid">${O.map(x=>{const h=heard(x.p);return`<a class="tl" href="#udtale/lyt/${x.id}"><h3 lang="da">${esc(x.da)}</h3><span class="soft">${esc(x.en)}</span><span lang="da">${x.p.slice(0,2).map(p=>`${esc(p[0])} / ${esc(p[2])}`).join(', ')}</span><div class="bar" role="img" aria-label="${h} of ${x.p.length} pairs safe"><i style="width:${Math.round(h/x.p.length*100)}%"></i></div></a>`}).join('')}</div>
+    <p class="soft small" style="margin-top:14px">A pair counts as safe when you hear it right twice in a row.</p>`);
+    $('#mix').onclick=()=>game(OP,'');return}
+  const nx=O[(O.indexOf(o)+1)%O.length];page(head(o.da,o.en,['#udtale/lyt','Hvad hører du?'])+`<div class="tip" style="max-width:70ch">${md(o.tip)}</div><div class="row" style="margin:18px 0"><button class="go" id="beg">▶ Start, 10 words</button><span class="soft">${heard(o.p)} of ${o.p.length} pairs safe</span></div>
+    <section class="sec"><h2>Listen first</h2><div class="prs">${o.p.map(p=>`<div class="pr${got(p)?' got':''}">${pcmp(p)}<p class="soft small">${md(p[4])}.</p></div>`).join('')}</div></section>
+    <div class="pn"><a class="btn" href="#udtale/lyt">‹ All the groups</a><a class="btn" href="#udtale/lyt/${nx.id}">${esc(nx.da)} ›</a></div>`);$('#beg').onclick=()=>game(o.p,o.id)};
+const game=(L,id)=>{const N=10,w=p=>{const e=S.e[p.k];return Math.random()+(!e?1:!e[2]?2:e[2]===1?.8:0)};let q=[],i=0,good=0,key=null,t0=0,lv='';const miss=new Set();
+  while(q.length<N){const r=shuf(L.map(p=>[w(p),p]).sort((a,b)=>b[0]-a[0]).slice(0,N-q.length).map(x=>x[1]));if(q.length&&r.length>1&&r[0]===q[q.length-1])r.push(r.shift());q.push(...r)}
+  const onkey=e=>{if(!$('#ear')?.isConnected)return document.removeEventListener('keydown',onkey);if(!e.ctrlKey&&!e.metaKey&&!e.altKey)key?.(e)};document.addEventListener('keydown',onkey);
+  page(`<div id="ear"><div class="stop"><button class="ply" id="x" aria-label="Close the game">✕</button><div class="bar" role="progressbar" aria-label="Progress"><i style="width:0"></i></div></div><div id="eq"></div></div>`);scrollTo(0,0);const st=$('#eq');$('#x').onclick=()=>route();
+  const step=()=>{$('#ear .bar i').style.width=i/N*100+'%';const p=q[i],ti=Math.random()<.5?0:2,V=vox(p[ti]),v=V.length>1?shuf(V.filter(x=>x!==lv))[0]:V[0];lv=v;t0=Date.now();
+    st.innerHTML=`<p class="ask">Which word do you hear?</p><div class="row ec"><button class="ply big" data-play="${esc(v)}" aria-label="Listen again">${ICO}</button><button data-slow="${esc(v)}">Slow</button></div><div class="two2">${[0,2].map(j=>`<button class="ch" data-n="${j}"><b lang="da">${esc(p[j])}</b><span>${esc(p[j+1])}</span></button>`).join('')}</div><div id="ef" aria-live="polite"></div>`;
+    const pick=j=>{const B=$$('.ch',st);if(B[0].disabled)return;const ok=j===ti,e=S.e[p.k]||[0,0,0];S.e[p.k]=[e[0]+1,e[1]+(ok?1:0),ok?e[2]+1:0];S.days[day()]=Math.round((S.days[day()]||0)+Math.min(30,Math.max(1,(Date.now()-t0)/1000)));save();ok?good++:miss.add(p);
+      B.forEach(b=>{b.disabled=true;if(+b.dataset.n===ti)b.classList.add('ok');else if(!ok)b.classList.add('no')});
+      $('#ef').innerHTML=`<div class="ev ${ok?'ok':'no'}"><h3 lang="da">${ok?'Rigtigt!':'Ikke helt'}</h3><p>${ok?'':`It was <b lang="da">${esc(p[ti])}</b>. `}${md(p[4][0].toUpperCase()+p[4].slice(1))}.</p>${pcmp(p)}<button class="go" id="nx">${i<N-1?'Næste':'See the result'}</button></div>`;
+      const nx=$('#nx');nx.onclick=()=>{++i<N?step():end()};nx.focus({preventScroll:true});$('#ef').scrollIntoView({block:'nearest',behavior:'smooth'});if(!ok)play(v)};
+    $('.two2',st).onclick=e=>{const b=e.target.closest('.ch');if(b)pick(+b.dataset.n)};
+    key=e=>{if(e.key==='1')pick(0);else if(e.key==='2')pick(2);else if(e.key===' '&&!e.target.closest?.('button')){e.preventDefault();play(v)}};scrollTo(0,0);play(v,0,$('.ply.big',st))};
+  const end=()=>{key=null;tok++;au.pause();$('#ear .bar i').style.width='100%';st.innerHTML=`<div class="ev"><h2 lang="da">${good===N?'Perfekt!':good>=N*.7?'Godt gået!':'Bliv ved!'}</h2><p style="font-size:1.2em">${good} of ${N} heard right.</p>${miss.size?`<p class="soft">Listen to these again:</p>${[...miss].map(p=>`<div class="pr">${pcmp(p)}<p class="soft small">${md(p[4])}.</p></div>`).join('')}`:''}<div class="row" style="margin-top:16px"><button class="go" id="ag">One more round</button><button id="bk">Finish</button></div></div>`;$('#ag').onclick=()=>game(L,id);$('#bk').onclick=()=>route();scrollTo(0,0)};
+  step()};
+const sound=t=>{if(t==='lyt'||t.startsWith('lyt/'))return ear(t.slice(4));const tabs=uTabs(t);
   const p=P.find(x=>x.id===t);
   if(p){const i=P.indexOf(p);page(head(p.da,p.en,['#udtale','Udtale'])+tabs+`<article class="art">${blocks(p.b)}</article><section class="sec"><h2 lang="da">Hør dig selv</h2><p class="soft">Play a word above, record yourself, and compare. The recording stays on your device.</p><div style="margin-top:10px" id="rc">${recb()||'<p>This browser cannot record.</p>'}</div></section><div class="pn"><a class="btn" href="#udtale${i?'/'+P[i-1].id:''}">‹ ${i?esc(P[i-1].da):'Alfabetet'}</a>${i<P.length-1?`<a class="btn" href="#udtale/${P[i+1].id}">${esc(P[i+1].da)} ›</a>`:''}</div>`);recon($('#rc'));return}
   page(head('Udtale','The alphabet and the sounds of Danish')+tabs+`<h2 lang="da" style="margin-top:22px">Alfabetet</h2><p style="max-width:66ch">Danish has 29 letters: the English ones plus <b>æ, ø, å</b>, which come at the very end of the alphabet and of every dictionary. The top button says the <b>name</b> of the letter, the lower one a <b>word</b> that uses it. All letter names are recordings of a person spelling.</p>
     <div class="abc">${Object.entries(A).map(([l,w])=>`<div><div class="big1"><span lang="da">${l}${l.toLowerCase()}</span>${spk('§'+l)}</div><div class="soft small">name: <b lang="da">${esc(AN[l])}</b></div><div class="wd">${spk(w)}<span><b lang="da">${esc(w)}</b><br><span class="soft small">${esc(AE[w])}</span></span></div></div>`).join('')}</div>
-    <div class="tip" style="margin-top:22px"><b>C, q, w, x and z</b> appear almost only in names and loan words. <b>W</b> is called <i lang="da">dobbelt-ve</i> and sounds like v. <b>Aa</b> is the old spelling of å and lives on in names: <i lang="da">Aarhus, Aalborg</i>.</div><p class="row" style="margin-top:16px"><a class="btn" href="#udtale/munden">Munden: shape the sounds ›</a><a class="btn" href="#udtale/tal">Tallene: the numbers ›</a></p>`)};
+    <div class="tip" style="margin-top:22px"><b>C, q, w, x and z</b> appear almost only in names and loan words. <b>W</b> is called <i lang="da">dobbelt-ve</i> and sounds like v. <b>Aa</b> is the old spelling of å and lives on in names: <i lang="da">Aarhus, Aalborg</i>.</div><p class="row" style="margin-top:16px"><a class="btn" href="#udtale/munden">Munden: shape the sounds ›</a><a class="btn" href="#udtale/lyt">Hvad hører du? Train your ear ›</a><a class="btn" href="#udtale/tal">Tallene: the numbers ›</a></p>`)};
 const AE={abe:'monkey',bog:'book',cykel:'bicycle',dag:'day',eventyr:'fairy tale',fisk:'fish',gade:'street',hus:'house',is:'ice',jul:'Christmas',kat:'cat',lys:'light',mor:'mother',nat:'night',ost:'cheese',pige:'girl',quiz:'quiz','rød':'red',sol:'sun',te:'tea',ur:'clock',vand:'water',weekend:'weekend',xylofon:'xylophone',yoghurt:'yoghurt',zebra:'zebra','æble':'apple','øl':'beer','ål':'eel'};
 
 /* vocabulary */

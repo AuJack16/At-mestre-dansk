@@ -117,3 +117,12 @@ mark{background:var(--gold);color:#15273a;border-radius:3px;padding:0 2px}
 #tools .thm,nav .thm{min-height:0;padding:0;border:0;width:46px;height:46px;border-radius:50%;background:var(--card);color:var(--deep);place-items:center}#tools .thm{display:grid;box-shadow:0 1px 5px #0f1c2b40}nav .thm svg{width:23px;height:23px}.thm svg{pointer-events:none}
 @media(max-width:899px){nav .thm{display:none}.top1{padding-right:0}.top1 h1{padding-right:154px}.top1 .back{display:inline-block;margin-right:154px}.top1 .back+h1{padding-right:0;margin-top:8px}}
 @media(min-width:900px){nav .thm{display:grid;width:42px;height:42px;margin-left:6px;background:var(--mist)}}
+/* ear training */
+.prs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:12px;margin-top:14px}.pr{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-top:10px}.prs .pr{margin:0}.pr.got{border-left:4px solid var(--ok)}.pr>p{margin-top:8px}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:10px}.cmp>div{display:flex;gap:10px;align-items:center;line-height:1.2}.cmp b{font:700 1.4em/1.1 "EB Garamond",serif}.cmp>div>span{overflow-wrap:anywhere}
+#ear{max-width:640px;margin:auto}#ear .stop{display:flex;align-items:center;gap:14px;padding:0 158px 0 0}#ear .stop .bar{flex:1;margin:0}#eq{margin-top:22px}
+@media(min-width:900px){#ear .stop{padding:0}}
+.ec{justify-content:center;margin:18px 0 24px}.ply.big{width:92px;height:92px}.ply.big svg{width:44px;height:44px}
+.two2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.ch{flex-direction:column;gap:2px;min-height:104px;background:var(--card);border:1.5px solid var(--line);color:var(--ink);font-weight:400;padding:12px 8px}.ch b{font:700 32px/1.1 "EB Garamond",serif;overflow-wrap:anywhere}.ch span{color:var(--soft);font-size:.92em;line-height:1.25}
+.ch.ok{background:var(--okb);border-color:var(--ok)}.ch.no{background:var(--nob);border-color:var(--red)}.ch:disabled{opacity:1;cursor:default}
+.ev{margin-top:16px;padding:16px 18px;border-radius:8px;background:var(--card);border:1px solid var(--line);display:grid;gap:10px}.ev.ok{border-color:var(--ok)}.ev.no{border-color:var(--red)}.ev .go{justify-self:start}
